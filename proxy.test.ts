@@ -21,16 +21,20 @@ const passedThrough = (res: Response) => res.headers.get("x-middleware-next") ==
 const redirectedTo = (res: Response) => res.headers.get("location");
 
 describe("proxy matcher", () => {
-  it.each(["/", "/?stock=NVDA", "/login", "/api/search/stocks", "/api/benchmark", "/some/new/page", "/_next/image"])(
+  it.each(["/", "/?stock=NVDA", "/login", "/api/search/stocks", "/api/benchmark", "/some/new/page", "/_next/image", "/scan/icon.svg", "/icon.svg.map"])(
     "runs on %s",
     (url) => {
       expect(unstable_doesMiddlewareMatch({ config, url })).toBe(true);
     },
   );
 
-  it.each(["/_next/static/chunks/main.js", "/_next/static/media/font.woff2", "/favicon.ico"])("skips the build asset %s", (url) => {
-    expect(unstable_doesMiddlewareMatch({ config, url })).toBe(false);
-  });
+  // Next.js links the icons with a content hash in the query, e.g. /icon.svg?<hash>.
+  it.each(["/_next/static/chunks/main.js", "/_next/static/media/font.woff2", "/favicon.ico", "/icon.svg", "/icon.svg?a1b2c3d4", "/apple-icon.png"])(
+    "skips the build asset or app icon %s",
+    (url) => {
+      expect(unstable_doesMiddlewareMatch({ config, url })).toBe(false);
+    },
+  );
 });
 
 describe("proxy without a session", () => {
