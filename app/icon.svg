@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- The tab-icon version of components/brand/LogoMark.tsx, with heavier strokes for 16 and 32 px.
+       A standalone file can't read the page's CSS variables, so the colors are the values of the
+       series-correlation and page tokens in app/globals.css; components/brand/LogoMark.test.tsx checks them.
+       (XML comments can't contain two hyphens in a row, so the token names are written without them.) -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#199e70"/>
+  <path d="M16 26 V16 H26 M38 16 H48 V26 M48 38 V48 H38 M26 48 H16 V38" fill="none" stroke="#0d0d0d" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="32" cy="32" r="7.5" fill="#0d0d0d"/>
+</svg>

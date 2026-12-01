@@ -8,7 +8,7 @@ import { SignOutButton } from "@/components/auth/SignOutButton";
 import { Dashboard } from "@/components/Dashboard";
 import { Disclaimer } from "@/components/Disclaimer";
 import { EventDashboard } from "@/components/event/EventDashboard";
-import { LogoMark } from "@/components/LogoMark";
+import { LogoMark } from "@/components/brand/LogoMark";
 import { TickerForm, type PageView } from "@/components/TickerForm";
 import { Notice } from "@/components/ui";
 import { ANALYSIS_LIMIT_SUMMARY, checkAnalysisRateLimit } from "@/lib/analysis-rate-limit";
@@ -79,7 +79,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
         <header className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
           <div className="min-w-0">
             <h1 className="flex items-center gap-2.5 text-2xl font-semibold tracking-tight">
-              <LogoMark />
+              <LogoMark decorative />
               EventLens
             </h1>
             <p className="mt-1 text-sm text-ink-secondary">

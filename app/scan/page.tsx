@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SignOutButton } from "@/components/auth/SignOutButton";
 import { Disclaimer } from "@/components/Disclaimer";
-import { LogoMark } from "@/components/LogoMark";
+import { LogoMark } from "@/components/brand/LogoMark";
 import { ScanPage } from "@/components/scan/ScanPage";
 import { isAccessGateOn, requirePageSession } from "@/lib/auth/server";
 import { parseScanLink } from "@/components/scan/link";
@@ -32,7 +32,7 @@ export default async function Scan({ searchParams }: PageProps<"/scan">) {
         <div className="min-w-0">
           <h1 className="flex items-center gap-2.5 text-2xl font-semibold tracking-tight">
             <Link href="/" className="flex items-center gap-2.5">
-              <LogoMark />
+              <LogoMark decorative />
               EventLens
             </Link>
           </h1>
