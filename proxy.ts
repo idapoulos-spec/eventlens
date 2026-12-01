@@ -22,6 +22,8 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Every path except build assets, which hold no data, so pages and routes added later are covered too.
-  matcher: ["/((?!_next/static/|favicon\\.ico$).*)"],
+  // Every path except build assets and the app icons (app/favicon.ico, icon.svg, apple-icon.png), which
+  // hold no data, so pages and routes added later are covered too. The icons stay open so the sign-in
+  // page has its tab icon.
+  matcher: ["/((?!_next/static/|favicon\\.ico$|icon\\.svg$|apple-icon\\.png$).*)"],
 };
