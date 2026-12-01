@@ -143,8 +143,9 @@ jobs:
     needs: simulations-needed
     if: needs.simulations-needed.outputs.run == 'true'
     runs-on: ubuntu-latest
-    # The slowest file took up to 17.5 minutes in November 2026, sharing a runner with another file.
-    timeout-minutes: 30
+    # The slowest files take about 16 minutes, and took up to 17.5 sharing a runner in November 2026.
+    # Over the files' own per-test limits (30 and 40 minutes), so a hang names its test.
+    timeout-minutes: 45
     strategy:
       # One file failing doesn't stop the others: each result is worth having.
       fail-fast: false
