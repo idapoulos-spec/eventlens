@@ -57,13 +57,15 @@ jobs:
   # dispatch. Otherwise only when the branch, since it left main (or a pull request, since it left
   # its base), changes one of their inputs, listed in .github/simulation-inputs.txt: comparing the
   # whole branch rather than the latest push, a docs-only push can't cancel and skip the run a
-  # statistics change needs. If it can't tell, they run. The reason is a notice on the run's page.
+  # statistics change needs. A tag on main skips, as they run on main; any other tag runs them. If
+  # it can't tell, they run. The reason is a notice on the run's page.
   simulations-needed:
     name: Simulations needed?
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       run: ${{ steps.decide.outputs.run }}
+      sims: ${{ steps.sims.outputs.sims }}
     steps:
       # The whole history, to find where the branch left main.
       - uses: actions/checkout@v7
@@ -74,7 +76,8 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
-          BRANCH: ${{ github.head_ref || github.ref_name }}
+          # The branch's name, or the tag's on a tag push.
+          NAME: ${{ github.head_ref || github.ref_name }}
           BASE: origin/${{ github.base_ref || 'main' }}
         run: |
           case "$EVENT:$REF" in
@@ -82,13 +85,25 @@ jobs:
               run=true
               note="Running: they always run on pushes to main, nightly, and on manual dispatch."
               ;;
+            push:refs/tags/*)
+              if git merge-base --is-ancestor HEAD "$BASE"; then
+                run=false
+                note="Skipped. Tag $NAME points at a commit on main, where they run on every push and nightly; to run them for this tag now: gh workflow run CI --ref $NAME"
+              elif [ $? -eq 1 ]; then
+                run=true
+                note="Running: tag $NAME points at a commit that isn't on main."
+              else
+                run=true
+                note="Running, as it couldn't tell whether tag $NAME points at a commit on main."
+              fi
+              ;;
             *)
               if why=$(bash scripts/simulations-needed.sh "$BASE"); then
                 run=true
                 note="Running. $why"
               elif [ $? -eq 1 ]; then
                 run=false
-                note="Skipped. $why They still run on every push to main, nightly, and on manual dispatch; to run them on this branch now: gh workflow run CI --ref $BRANCH"
+                note="Skipped. $why They still run on every push to main, nightly, and on manual dispatch; to run them on this branch now: gh workflow run CI --ref $NAME"
               else
                 run=true
                 note="Running, as it couldn't tell whether this branch changes their inputs. $why"
@@ -99,17 +114,42 @@ jobs:
           echo "::notice title=Simulations::$note"
           echo "$note" >> "$GITHUB_STEP_SUMMARY"
 
+      # The simulation files by name (scan-power for lib/analytics/scan-power.sim.test.ts), one job
+      # each below, so a new *.sim.test.ts gets its own job without editing this workflow. The names
+      # must be unique: each job finds its file by name.
+      - id: sims
+        run: |
+          sims=$(git ls-files -z '*.sim.test.ts' | jq -Rsc 'split("\u0000") | map(select(length > 0) | split("/") | last | sub("\\.sim\\.test\\.ts$"; ""))')
+          count=$(jq length <<< "$sims")
+          if [ "$count" -eq 0 ]; then
+            echo "::error title=Simulations::Found no *.sim.test.ts files."
+            exit 1
+          fi
+          if [ "$(jq 'unique | length' <<< "$sims")" -ne "$count" ]; then
+            echo "::error title=Simulations::Two simulation files share a name: $sims"
+            exit 1
+          fi
+          echo "sims=$sims" >> "$GITHUB_OUTPUT"
+          echo "$count simulation files: $(jq -r 'join(", ")' <<< "$sims")"
+
   # The slow simulations (pnpm test:sim, files named *.sim.test.ts): calibration at Research's longer
-  # windows, how often the fragile warning fires, and the scan's validation. Two files at a time
-  # (vitest.sim.config.mts) for about half an hour, so they run alongside the check job rather than
-  # in it, with their own limit and room to spare. Shown as skipped when simulations-needed says
-  # they aren't needed.
-  simulations:
-    name: Simulations
+  # windows, how often the fragile warning fires, the evidence ratings and the signal, and the scan's
+  # validation. One job per file, all at once, alongside the check job, so together they take about
+  # as long as the slowest file. Each runs pnpm test:sim on its one file: the same config, seeds, and
+  # pass bars as pnpm test:sim locally (which runs two files at a time, vitest.sim.config.mts). Shown
+  # as skipped when simulations-needed says they aren't needed.
+  simulation:
+    name: Simulation
     needs: simulations-needed
     if: needs.simulations-needed.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # The slowest file took up to 17.5 minutes in November 2026, sharing a runner with another file.
+    timeout-minutes: 30
+    strategy:
+      # One file failing doesn't stop the others: each result is worth having.
+      fail-fast: false
+      matrix:
+        sim: ${{ fromJSON(needs.simulations-needed.outputs.sims) }}
     steps:
       - uses: actions/checkout@v7
 
@@ -122,4 +162,39 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - run: pnpm test:sim
+      - name: pnpm test:sim, this job's file only
+        env:
+          SIM: ${{ matrix.sim }}
+        run: |
+          file=$(git ls-files -- "$SIM.sim.test.ts" "*/$SIM.sim.test.ts")
+          if [ -z "$file" ] || [ "$(printf '%s\n' "$file" | wc -l)" -ne 1 ]; then
+            echo "::error title=Simulations::Expected one file named $SIM.sim.test.ts, found: ${file:-none}"
+            exit 1
+          fi
+          pnpm test:sim "$file"
+
+  # The one result to check (AGENTS.md's merge rule): passes only when every simulation job above
+  # passed, and fails if any of them failed, timed out, or was cancelled, or if simulations-needed
+  # itself failed. Skipped, like them, when simulations-needed says they aren't needed, and only then:
+  # always() makes it decide even when a job above failed or the run was cancelled.
+  simulations:
+    name: Simulations
+    needs: [simulations-needed, simulation]
+    if: always() && needs.simulations-needed.outputs.run != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          NEEDED: ${{ needs.simulations-needed.result }}
+          SIMULATIONS: ${{ needs.simulation.result }}
+        run: |
+          if [ "$NEEDED" != success ]; then
+            echo "::error title=Simulations::Simulations needed? ended $NEEDED, so the simulations' result is unknown."
+            exit 1
+          fi
+          if [ "$SIMULATIONS" != success ]; then
+            echo "::error title=Simulations::At least one Simulation job didn't pass (overall: $SIMULATIONS)."
+            exit 1
+          fi
+          echo "Every Simulation job passed."
+          echo "Every Simulation job passed." >> "$GITHUB_STEP_SUMMARY"
