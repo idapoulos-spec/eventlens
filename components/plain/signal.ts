@@ -8,7 +8,9 @@ import { calibrationFor, EVIDENCE, type EvidenceRating } from "@/lib/analytics/e
 import { FRAGILE } from "@/lib/analytics/fragility";
 import { SIGNAL, signalDecision, type SignalDecision, type SignalLevel, type SignalRule } from "@/lib/analytics/signal";
 import { formatSigned } from "@/lib/format";
+import type { TrackRecordResults } from "@/lib/track-record/results";
 import type { BottomLineInput } from "./summary";
+import { TRACK_RECORD_RESULTS, trackRecordText, type TrackRecordText } from "./trackRecord";
 
 /** One chip under the label: a short name and its answer. */
 export interface SignalChip {
@@ -32,6 +34,8 @@ export interface BottomLineSignal {
   chips: SignalChip[];
   /** "How it's decided", in one sentence. */
   decided: string;
+  /** The one-time replay's verdict on past signals (trackRecord.ts): it never changes anything above. */
+  trackRecord: TrackRecordText;
   /** The full rules, folded away, with how they did in simulation. */
   rules: string[];
   disclaimer: string;
@@ -100,8 +104,8 @@ export const SIGNAL_SIMULATIONS = [
 /** The rules' numbers: the leave-one-out count, the 4 PM close, and the simulations' figures (signal.test.ts checks each against its source). */
 export const SIGNAL_RULE_NUMBERS = [String(FRAGILE.leaveOut), String(SIGNAL.closeHour - 12), "3", "0", "500", "30", "90", "180", "52", "100"];
 
-/** The signal for one analysis, from the page's own results. */
-export function bottomLineSignal(i: BottomLineInput, card: EvidenceRating["level"], derived: string[]): BottomLineSignal {
+/** The signal for one analysis, from the page's own results; `record` is the track record's frozen results (a test passes others). */
+export function bottomLineSignal(i: BottomLineInput, card: EvidenceRating["level"], derived: string[], record: TrackRecordResults = TRACK_RECORD_RESULTS): BottomLineSignal {
   const u = units(i);
   const { results } = i;
   const decision = signalDecision({
@@ -150,6 +154,7 @@ export function bottomLineSignal(i: BottomLineInput, card: EvidenceRating["level
     reason,
     chips,
     decided: DECIDED,
+    trackRecord: trackRecordText(record),
     rules: rulesText(i, u),
     disclaimer: SIGNAL_DISCLAIMER,
   };

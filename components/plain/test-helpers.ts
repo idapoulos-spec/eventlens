@@ -16,6 +16,7 @@ import { formatCi } from "../research/stats";
 import { GAUGE_SCALE, valueAt, type GaugeSize } from "./gauge";
 import { HOLD, leanLabel, SCAN_NO_SIGNAL, type BottomLineSignal } from "./signal";
 import type { BottomLineInput, BottomLine } from "./summary";
+import { VERDICT_TEXT } from "./trackRecord";
 
 export const MARKET = probabilityVariable("Fed maintains rate");
 export const EVENT = expectedVariable({ unit: "bp", label: "the expected rate change" });
@@ -94,7 +95,20 @@ export const summaryText = (s: BottomLine) =>
 export const signalText = (signal: BottomLineSignal | null) =>
   !signal
     ? ""
-    : [signal.text, signal.levelText, signal.reason, ...signal.chips.flatMap((c) => [c.label, c.value]), signal.decided, ...signal.rules, signal.disclaimer].filter(Boolean).join("\n");
+    : [
+        signal.text,
+        signal.levelText,
+        signal.reason,
+        ...signal.chips.flatMap((c) => [c.label, c.value]),
+        signal.trackRecord.title,
+        signal.trackRecord.verdict,
+        ...signal.trackRecord.lines,
+        signal.decided,
+        ...signal.rules,
+        signal.disclaimer,
+      ]
+        .filter(Boolean)
+        .join("\n");
 
 /** All the card's words: the summary and its signal. */
 export const cardText = (s: BottomLine) => [summaryText(s), signalText(s.signal)].filter(Boolean).join("\n");
@@ -126,9 +140,12 @@ export function bannedIn(text: string): string[] {
   return [...without(text, [SCAN_NO_SIGNAL, ...ORDINARY_HOLD]).matchAll(BANNED)].map((m) => m[0]);
 }
 
-/** Banned words in the signal's text, after removing its exact labels (naming `benchmark`). */
+/**
+ * Banned words in the signal's text, after removing its exact labels (naming `benchmark`) and the
+ * track record's "Holds up so far" (a plain verb, the user's label for that verdict, 2026-11-30).
+ */
 export function signalBannedIn(text: string, benchmark: string): string[] {
-  return [...without(text, [leanLabel("buy", benchmark), leanLabel("sell", benchmark), HOLD]).matchAll(SIGNAL_BANNED)].map((m) => m[0]);
+  return [...without(text, [leanLabel("buy", benchmark), leanLabel("sell", benchmark), HOLD, VERDICT_TEXT.holds_up]).matchAll(SIGNAL_BANNED)].map((m) => m[0]);
 }
 
 /** Sentences: split at ., ?, or ! followed by a space or the end (not inside 0.034, nor after "vs."). Line breaks end one too. */
