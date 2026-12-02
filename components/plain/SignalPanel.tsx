@@ -38,6 +38,16 @@ export function SignalPanel({ signal }: { signal: BottomLineSignal }) {
           </li>
         ))}
       </ul>
+      {/* The track record: plain text in the panel's own ink, no badge or color, so no verdict makes the signal look surer. */}
+      <div className="mt-3 border-t border-border pt-3">
+        <h4 className="text-xs font-semibold text-ink-secondary">{signal.trackRecord.title}</h4>
+        <p className="mt-1 text-sm font-semibold text-ink">{signal.trackRecord.verdict}</p>
+        <ul className="mt-1 space-y-0.5 text-xs text-ink-secondary">
+          {signal.trackRecord.lines.map((l) => (
+            <li key={l}>{l}</li>
+          ))}
+        </ul>
+      </div>
       <p className="mt-3 text-xs text-ink-secondary">
         <strong className="font-semibold text-ink">{DECIDED_LABEL}</strong> {signal.decided}
       </p>

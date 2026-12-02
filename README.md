@@ -610,16 +610,42 @@ With real links, 100 data sets each (the share of data sets each rule decided; l
 | The same hour only | 90 days | 94% (94) | 0% (0) | 3% (3) | 1% (1) | 2.0% (2) ± 1.4, range 0.6–7.0% | 2 of 2 | 1 of 2 |
 
 - **The badge cap does what it was chosen to do.** With Kalshi first only, a Kalshi-first lag passed BH in 89% and 96% of data sets at 90 and 180 days, but with no same-hour link the card's badge was below Moderate in most of them, so the signal held: it leaned in 3% and 5%. A lead without a same-hour link almost never gives a signal.
-- **With both links, it leaned in 52% of data sets, every time the way the link implies,** and the stock then moved that way against the benchmark over the lead's next hour in 96.2%. That reflects the simulated effect's size (a 3-point move at 0.3% per pp is about a 0.9% move, against hourly noise of about 0.2%): the rules point the right way when a clear lead exists. It says nothing about how often real signals are followed; that needs the track record (a separate follow-up).
+- **With both links, it leaned in 52% of data sets, every time the way the link implies,** and the stock then moved that way against the benchmark over the lead's next hour in 96.2%. That reflects the simulated effect's size (a 3-point move at 0.3% per pp is about a 0.9% move, against hourly noise of about 0.2%): the rules point the right way when a clear lead exists. It says nothing about how often real signals are followed; that's [the track record](#the-signals-track-record-v0180).
 - **Both ways came up in 19% with both links:** the simulated Kalshi keeps moving the way it just moved, so a stock that moves with Kalshi in the same hour also lines up with Kalshi's next move, a stock-first lag passes too, and the rules hold.
 - **With a same-hour link only,** it leaned in 2% (2 of 100), resting on Kalshi's own tendency to keep moving; the stock then moved that way in 1 of the 2.
 - **At 30 days it never leaned with a real lead:** the lead didn't pass in 62% of data sets and was fragile in 32%.
 
-**Track record (a separate follow-up, not built).** How often past signals on real data were followed by the stock moving that way needs a walk-forward backtest, which is too heavy for the page as it stands:
+### The signal's track record (v0.18.0)
 
-- **What it would do:** walk forward through every hour (daily: every day) that follows a Kalshi move of at least the jump size; at each, apply S1–S10 to the trailing window using only data up to that point (the market model included); record any lean and its lead k; and score it by the sign of the stock's abnormal return over the next k intervals, with alpha and beta frozen at that point.
-- **What it would report:** hits out of signals next to the chance rate (the share of all k-interval abnormal returns in the same period that went that way, near 50%), with the number of signals, the number of distinct sessions, and a session-block bootstrap range, since nearby signals overlap and share sessions.
-- **Why not now:** every point reruns the whole lead-lag family and the lead's leave-one-out check (tens of seconds per window even when only hours after a move are checked); a trailing 90-day window at each point needs up to 180 days loaded, which costs more Twelve Data credits; and the backtest itself needs a null simulation first (its hit rate should match the chance rate with no link) before any figure is shown.
+**What it is.** A one-time walk-forward replay of past Fed decisions that asks: if this exact signal had been running then, using only what was known then, would its leans have been right more often than chance?
+- The signal was frozen as v0.17.0 shipped it. All 27 files it reads are unchanged, with their v0.17.0 hashes listed in the prereg.
+- Everything was fixed in a pre-registration ([`docs/prereg/signal-track-record.md`](docs/prereg/signal-track-record.md), commit `e78f21e`) before any simulation or real-data run.
+- What happened, the null simulations, and every deviation with its date are in [`docs/prereg/signal-track-record-results.md`](docs/prereg/signal-track-record-results.md).
+
+**The replay.**
+- **Scope:** 29 meeting periods, from FEDDECISION-23JUN to KXFEDDECISION-26OCT. Each hour, the front meeting's event (its expected rate change, 0.5 bp jump size) was paired with QQQ, TLT, JPM, KRE, XLF, and NVDA against SPY, using the page's 90-day hourly market-adjusted defaults.
+- **Point in time:** each decision was made 5 minutes after the window's last row, from rows the page's own loaders build. A leak test changes everything after a moment and finds the decision unchanged. Another test checks the replay's inputs against the page's frozen as-of view.
+- **Scoring:**
+  - A lean counts once, at its onset.
+  - It's scored by the sign of the stock's market-adjusted return 1 and 5 trading sessions after the first 30-minute bar that follows the decision, against a random lean with the same mix, by a wild cluster bootstrap by meeting.
+  - The verdict needs at least 30 onsets from 15 separate Kalshi moves in 8 meetings, with 5 leaning each way, or it's "Not enough history yet". "Holds up so far" needs a Holm-adjusted p under 0.01.
+- **Code:** `lib/analytics/track-record*.ts`, `lib/track-record/`, and `scripts/track-record-run.ts`. The run fetched Twelve Data's bars into memory only.
+
+**The null simulations, run once on 2026-12-01** (`lib/analytics/track-record-null-*.sim.test.ts`, one CI job each). The bars were a false "Some evidence" or better at most 5.2%, and a false "Holds up so far" at most 1%.
+- **"Holds up so far" was within its bar everywhere,** at most 0.7% (13 of 2,000 ± 0.2, range 0.4–1.1%).
+- **"Some evidence" missed its bar at exactly the minimum sample:** 5.7% (114 of 2,000) ± 0.5, range 4.8–6.8% with balanced leans, and 5.5% (110 of 2,000) ± 0.5, range 4.6–6.6% with 85% leaning one way. At about 100 onsets it was within the bar (4.5% and 3.6%). At the user's decision, the method was kept and the miss disclosed: those two test bars are loosened to the measured rates, and the panel says that at small samples "Some evidence" can appear about 6% of the time with no real edge.
+- **The whole-backtest null with firing signals tested less than planned:** only 375 of its 1,000 runs (3 of 8 signal worlds) met the minimum sample. Among them, the false "Some evidence" rate was 4.8% (18 of 375) ± 1.1, range 3.1–7.5%, and 8.8% (11 of 125, range 5.0–15.1%) for one world.
+- **The no-link worlds,** at the real scale, produced 0 onsets.
+
+**The real run, 2026-12-01: "Not enough history yet."**
+- **Moments:** across 36,635 moments, the frozen signal was computed at 5,706 (the rest couldn't lean) and never leaned: 0 signals from 0 separate market moves.
+- **Why it held:** 4,526 moments had no Kalshi-first lead and 1,050 too little data. A Kalshi-first lead passed in 113, and each was fragile or capped by the card's badge.
+- **Data deviation:** three attempts stopped before any statistic. A rate limit, then four SPY sessions where Twelve Data's own bars don't look like a full session, then a calendar safeguard of the implementation's own that one of those days contradicted. At the user's decision, recorded before any statistic:
+  - early closes count as complete at 10:00–13:00, with later prints kept for the signal but not used as entry or exit prices;
+  - six half-hour bars Twelve Data lacks, all on 2023-03-22, were confirmed by a second fetch and listed.
+- **Frozen results:** [`lib/track-record/results-v1.json`](lib/track-record/results-v1.json), counts and aggregates only.
+
+**On the card.** The signal panel shows a "Track record" line with the verdict, "N signals from M separate market moves", what the replay was, and that it isn't about the pair on screen. It shows the hit rates with their 95% ranges against the random lean's only from the minimum sample up. Whatever the verdict, it changes nothing about the signal above: tests check that the label, level, reason, and cap are identical for every verdict.
 
 ### What the card says
 
@@ -659,6 +685,13 @@ The card sits above the Research card, for a single market and for a whole event
   - **The label and its level:** **Leans Buy vs. SPY**, **Leans Sell vs. SPY** (naming the benchmark in use), or **Hold: no signal**, with its evidence level beside it in the badge's ink ramp (Strong, Moderate, or Weak evidence, No clear lead, No clear link, Not enough data, or No rating). A lean is set larger and in the brightest ink, a hold smaller and dimmer; there's no hue at all (no green or red, and neither Kalshi's blue nor the stock's orange). The label is a live region, so a screen reader hears "Checking…" turn into the signal.
   - **The reason,** in one sentence: why it holds ("Kalshi doesn't move first: no time shift with Kalshi first passed the corrected test."), or what a lean means here ("Kalshi rose 3.0 points in the last 2 hours. In this window, TLT tended to rise against SPY in the 2 hours after moves like that.").
   - **Four chips:** **Kalshi moves first** (Yes, by 2 hrs; No; No, the stock does; Both ways; Can't tell), **Stability** (Stable, Fragile, No range, or Checking…), **Recent Kalshi move** (such as +3.0 pts in 2 hrs, or Too late today; "Recent move" for an event, in bp), and **Data** (the window's intervals, as "How much to trust it" counts them).
+  - **Track record** (since v0.18.0, `components/plain/trackRecord.ts`), after a thin divider, in the panel's own ink, with no badge or color:
+    - the frozen run's verdict and "N signals from M separate market moves";
+    - from the minimum sample up, the hit rates against the random lean's with their 95% ranges;
+    - with "Some evidence", that at small samples this label can appear about 6% of the time with no real edge;
+    - what the replay was, and that it isn't about the pair on screen.
+
+    Today it reads **Not enough history yet**, with "0 signals from 0 separate market moves" and "The signal never leaned in the replay." See [the track record](#the-signals-track-record-v0180).
   - **How it's decided,** in one sentence, and **The full rules** (folded): the rules in words, the simulations' figures, and that daily data, a year, and All weren't simulated.
   - **The disclaimer,** always in view as the panel's last line: *Experimental signal based on past patterns. Not financial advice; markets can move for reasons this tool doesn't measure.* It replaced the old "not a recommendation to buy or sell" sentence in v0.17.0.
   - **Its check** (the lead's own diagnostics and the lead-lag family rerun without each of its 10 most influential sessions, then without them all) runs after the page's results, in slices, in its own queue (for the longer windows the lead is known only after the main job), and reports wait for it. Node benchmark on simulated rows (Apple-silicon Mac): 0.55 s at 30 days hourly, 0.80 s at 90, 1.6 s at 180, 3.3 s at a year, and 4.9 s for All (540 days); daily 0.25–1.6 s. The longest step is one bootstrap of the family: at most 25 ms up to 180 days hourly, 51 ms at a year, and 84 ms for All (the page's own bootstraps reach 145 ms there).
