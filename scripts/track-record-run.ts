@@ -3,7 +3,7 @@
 //   pnpm exec tsx --env-file-if-exists=.env.local --conditions=react-server scripts/track-record-run.ts
 //
 // Reads DATABASE_URL (the read-only app role) and TWELVE_DATA_API_KEY. Twelve Data: about 28
-// credits, paced at 8 a minute: each of the 7 symbols' 30-minute bars (paged) and daily bars over
+// credits, paced at 5 a minute: each of the 7 symbols' 30-minute bars (paged) and daily bars over
 // the span, held in memory only, never written to disk or the database. Any failed request or
 // any problem in the bars stops the run before any statistic (exit 2): that doesn't count as the
 // run, and it can be run again. Otherwise it replays all 29 periods once and writes
@@ -45,7 +45,8 @@ const STOCKS = ["QQQ", "TLT", "JPM", "KRE", "XLF", "NVDA"];
 const BENCHMARK = "SPY";
 /** The bars' span: 100 days before the first period, through the 8th session after the last decision (2026-10-28). */
 const SPAN = { from: "2023-01-23", to: "2026-11-07" };
-const PACE_MS = 8_500;
+// 12 s, not 8.5: at 8.5 s the first attempt (2026-12-01) got a 429 on its 21st request and stopped before any statistic.
+const PACE_MS = 12_000;
 const TIMEOUT_MS = 60_000;
 const MAX_PAGES = 6;
 
