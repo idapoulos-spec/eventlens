@@ -142,3 +142,30 @@ The checks are in `lib/track-record/checks.ts`, with tests. Neither the prereg's
 - **Who added it:** the calendar check was this implementation's own safeguard, not part of the user's decision. It assumed an early close would have no afternoon bars, and Twelve Data's data contradicts that.
 - **What changed:** the check is removed. The user's rule handles that day as intended: complete at 10:00–13:00, later prints kept for the signal's inputs as the page shows them, and nothing after 13:00 in entry or exit prices.
 - **Aborts so far:** 3 (a rate limit, the flagged sessions, this check), each for a different cause.
+
+### The run (attempt 4), 2026-12-01: "Not enough history yet"
+
+This is the one run, frozen in `lib/track-record/results-v1.json`.
+- **Code:** `19bbb2f`, under the pre-registration at `e78f21e`. It finished 2026-12-02 02:32 UTC.
+- **Requests:** 48 to Twelve Data: 28 for the first fetch and 20 for the second fetch of the five symbols with gaps.
+
+**Confirmed gaps.** Both fetches lacked the same six closes, all on 2023-03-22 (an FOMC decision day): 11:00 for SPY, QQQ, TLT, JPM, and NVDA, and 16:00 for JPM. KRE and XLF had none.
+
+**Onsets on the flagged sessions,** counted before any outcome: **0**.
+
+**What the frozen signal did.** Across 6 stocks and 29 meeting periods there were 36,635 moments. The signal was computed at 5,706 of them; at the other 30,929, Kalshi's recent moves couldn't reach the jump size, so the prefilter held them. Among the computed moments:
+
+| Rule | Moments |
+| --- | --- |
+| S2, too little data to test | 1,050 |
+| S3, Kalshi doesn't move first | 4,526 |
+| S4, both ways | 17 |
+| S6, the lead is weak (fragile or no range) | 88 |
+| S7, the card's badge is below Moderate | 25 |
+| S8, S9, S10 | 0 |
+
+A Kalshi-first lead passed its corrected test in 113 moments (S6 + S7), plus 17 more where a stock-first lag passed too. Every one was fragile or capped by the card's badge, so the signal never leaned.
+
+**Result.** **0 lean hours, so 0 onsets: no signals from no separate market moves.** The Hold rate was 100% (36,635 of 36,635). The verdict is **"Not enough history yet"**: short on every part of the minimum sample (30 onsets, 15 onset hours, 8 meetings, 5 each way). No p-value, interval, or detectable edge is computed below the minimum.
+
+This is the outcome the prereg expected. On these Fed decision events and stocks, the frozen v0.17.0 signal, run as the page runs it, didn't lean even once. So there is no track record yet to judge whether its leans would be right.

@@ -1,0 +1,215 @@
+{
+  "version": 1,
+  "prereg": {
+    "file": "docs/prereg/signal-track-record.md",
+    "commit": "e78f21e"
+  },
+  "code": "19bbb2f",
+  "ranAt": "2026-12-02T02:32:15.414Z",
+  "scope": {
+    "events": [
+      "FEDDECISION-23JUN",
+      "FEDDECISION-23JUL",
+      "FEDDECISION-23SEP",
+      "FEDDECISION-23NOV",
+      "FEDDECISION-23DEC",
+      "FEDDECISION-24JAN",
+      "FEDDECISION-24JAN31",
+      "FEDDECISION-24MAR20",
+      "FEDDECISION-24MAY",
+      "FEDDECISION-24JUN",
+      "FEDDECISION-24JUL",
+      "FEDDECISION-24SEP",
+      "FEDDECISION-24NOV",
+      "KXFEDDECISION-24DEC",
+      "KXFEDDECISION-25JAN",
+      "KXFEDDECISION-25MAR",
+      "KXFEDDECISION-25MAY",
+      "KXFEDDECISION-25JUN",
+      "KXFEDDECISION-25JUL",
+      "KXFEDDECISION-25SEP",
+      "KXFEDDECISION-25OCT",
+      "KXFEDDECISION-25DEC",
+      "KXFEDDECISION-26JAN",
+      "KXFEDDECISION-26MAR",
+      "KXFEDDECISION-26APR",
+      "KXFEDDECISION-26JUN",
+      "KXFEDDECISION-26JUL",
+      "KXFEDDECISION-26SEP",
+      "KXFEDDECISION-26OCT"
+    ],
+    "from": "2023-05-03T17:55:00.000Z",
+    "to": "2026-10-28T17:59:00.000Z",
+    "stocks": [
+      "QQQ",
+      "TLT",
+      "JPM",
+      "KRE",
+      "XLF",
+      "NVDA"
+    ],
+    "benchmark": "SPY",
+    "settings": "90-day window, hourly, market-adjusted returns, SPY, the event's expected rate change with a 0.5 bp jump size, 999 draws"
+  },
+  "data": {
+    "bars": {
+      "SPY": {
+        "halfHourly": 12351,
+        "daily": 953
+      },
+      "QQQ": {
+        "halfHourly": 12351,
+        "daily": 953
+      },
+      "TLT": {
+        "halfHourly": 12353,
+        "daily": 953
+      },
+      "JPM": {
+        "halfHourly": 12350,
+        "daily": 953
+      },
+      "KRE": {
+        "halfHourly": 12352,
+        "daily": 953
+      },
+      "XLF": {
+        "halfHourly": 12352,
+        "daily": 953
+      },
+      "NVDA": {
+        "halfHourly": 12350,
+        "daily": 953
+      }
+    },
+    "requests": 48
+  },
+  "deviations": {
+    "date": "2026-12-01",
+    "earlyCloses": [
+      "2023-07-03",
+      "2023-11-24",
+      "2024-07-03",
+      "2024-11-29",
+      "2024-12-24",
+      "2025-07-03",
+      "2025-11-28",
+      "2025-12-24"
+    ],
+    "refetched": [
+      "SPY",
+      "QQQ",
+      "TLT",
+      "JPM",
+      "NVDA"
+    ],
+    "gaps": [
+      {
+        "symbol": "SPY",
+        "date": "2023-03-22",
+        "time": "11:00"
+      },
+      {
+        "symbol": "QQQ",
+        "date": "2023-03-22",
+        "time": "11:00"
+      },
+      {
+        "symbol": "TLT",
+        "date": "2023-03-22",
+        "time": "11:00"
+      },
+      {
+        "symbol": "JPM",
+        "date": "2023-03-22",
+        "time": "11:00"
+      },
+      {
+        "symbol": "JPM",
+        "date": "2023-03-22",
+        "time": "16:00"
+      },
+      {
+        "symbol": "NVDA",
+        "date": "2023-03-22",
+        "time": "11:00"
+      }
+    ],
+    "flaggedSessions": [
+      "2023-03-22",
+      "2024-07-03",
+      "2024-11-29",
+      "2024-12-24"
+    ],
+    "affectedOnsets": 0
+  },
+  "moments": {
+    "total": 36635,
+    "computed": 5706,
+    "leanHours": 0,
+    "holdRate": 1,
+    "rules": {
+      "prefilter": 30929,
+      "no_p": 1050,
+      "no_lead": 4526,
+      "weak_lead": 88,
+      "both_ways": 17,
+      "badge": 25
+    }
+  },
+  "score": {
+    "verdict": "not_enough",
+    "onsets": 0,
+    "unscored": 0,
+    "onsetHours": 0,
+    "meetings": 0,
+    "buys": 0,
+    "sells": 0,
+    "short": [
+      "onsets",
+      "onset_hours",
+      "meetings",
+      "each_way"
+    ],
+    "horizons": [
+      {
+        "horizon": 1,
+        "n": 0,
+        "hits": 0,
+        "hitRate": 0,
+        "tested": false,
+        "chance": null,
+        "edge": null,
+        "p": null,
+        "holm": null,
+        "draws": null,
+        "hitRateCi": null,
+        "meanReturn": null,
+        "meanP": null,
+        "meanDraws": null,
+        "meanCi": null,
+        "detectable": null
+      },
+      {
+        "horizon": 5,
+        "n": 0,
+        "hits": 0,
+        "hitRate": 0,
+        "tested": false,
+        "chance": null,
+        "edge": null,
+        "p": null,
+        "holm": null,
+        "draws": null,
+        "hitRateCi": null,
+        "meanReturn": null,
+        "meanP": null,
+        "meanDraws": null,
+        "meanCi": null,
+        "detectable": null
+      }
+    ],
+    "worseAt": []
+  },
+  "signals": []
+}
