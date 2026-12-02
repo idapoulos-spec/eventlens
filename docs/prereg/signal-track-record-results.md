@@ -76,11 +76,11 @@ Each of these is dated 2026-12-01. None was re-run or re-tuned.
    - At about 100 onsets in 20 meetings, the same designs gave 4.5% and 3.6%.
    - This is consistent with the meeting-clustered bootstrap being slightly liberal with 8 clusters. Per-horizon rates weren't recorded.
    - The two bar tests in `track-record-null-synthetic.sim.test.ts` fail, so CI's Simulations job is red on this branch.
-   - Nothing was changed: the minimum, the cutoffs, and the method are as pre-registered. How to handle the miss is the user's decision (see below).
+   - Nothing was changed: the minimum, the cutoffs, and the method are as pre-registered. The user decided how to handle the miss on 2026-12-01 (see below).
 2. **The prefilter check didn't see a lean.**
    - On signal-world seed 9,250,000's one meeting, computing the frozen signal at every hour gave exactly the same labels as the prefiltered replay at every moment, and more than 100 moments were skipped by the prefilter.
    - But that meeting had no lean, so the test's last assertion ("some label isn't Hold") failed. The check therefore didn't show the prefilter keeping a lean.
-   - Only the unit test's 5,000 hand-made cases (`track-record.test.ts`) cover that.
+   - Only the unit test's 5,000 hand-made cases (`track-record.test.ts`) covered that. Fixed on 2026-12-01 with a seed that leans (below).
 3. **N2 tested less than planned.** The plan aimed at 1,000 null backtests from at least 8 signal worlds. 375 runs from 3 worlds reached a p-value (above).
 4. **A change from the approved plan, made before the prereg was committed.** The plan listed splits by hand (NVDA 10-for-1). The prereg instead uses the page's own `adjustIntradayForSplits`, which puts intraday bars on the daily bars' split-adjusted basis, as the page does.
 
@@ -88,10 +88,23 @@ Each of these is dated 2026-12-01. None was re-run or re-tuned.
 
 - **"Holds up so far" is well calibrated** in every setting: at most 0.7% against 1%.
 - **"Some evidence" can run slightly above 5% near the minimum sample.** It was 5.5–5.7% at exactly 8 meetings and 30 onsets, and 4.5% or less by 20 meetings. A real track record near the minimum would carry that higher false rate.
-- **Options for the user, none taken:**
-  - (a) Keep everything, and state on the panel and in the results that "Some evidence" was measured at about 5.7% false positives at the minimum sample. Loosen only those two test bars to their measured rates with this disclosure, as was done for the 252-day coverage in v0.11.0.
-  - (b) Raise the minimum sample, for example to more meetings. That changes a rule after seeing null results, so it would need new seeds, disclosed as such.
-  - (c) Something else.
+- **The user chose option (a) on 2026-12-01:** keep the method and disclose (next section).
+
+## Decision and follow-ups, 2026-12-01
+
+Nothing below re-ran a null simulation, changed a rule, or touched the pre-registration.
+
+1. **The method is kept, and the miss is disclosed.** Measured at exactly the minimum sample (30 onsets, 15 onset hours, 8 meetings), "Some evidence" came up falsely in:
+   - **5.7% (114 of 2,000) ± 0.5, 95% range 4.8–6.8%** with balanced leans;
+   - **5.5% (110 of 2,000) ± 0.5, range 4.6–6.6%** with 85% Buy.
+
+   The prereg's bar was 5.2%. Only those two test bars are loosened, to the measured rates (114/2,000 and 110/2,000), with this disclosure in `track-record-null-synthetic.sim.test.ts`'s comments. Every other bar is unchanged, including every "Holds up so far" bar.
+2. **N2's coverage fell short.** Only **375 of the 1,000 runs** (3 of the 8 signal worlds) met the minimum sample and could reach a p-value; the other 625 were "Not enough history yet". Among the informative runs:
+   - **Pooled:** a false "Some evidence" rate of **4.8% (18 of 375) ± 1.1, range 3.1–7.5%**.
+   - **N2-d's informative world:** **8.8% (11 of 125) ± 2.5, range 5.0–15.1%**.
+   - **"Holds up so far":** 0 of 375 (range 0–1.0%).
+3. **The every-hour check now covers a lean.** This fixes test coverage; it isn't a rule change. Seed 9,260,000 is the first fresh seed from 9,260,000 whose single signal-world meeting leans; it was found from the prefiltered replay's labels alone. Computing the frozen signal at every hour gave the same label as the prefiltered replay at all 210 moments. The prefilter skipped 198 of them, and all 5 lean hours (all Buy) matched. Only this test was run; the null simulations weren't.
+4. **The Stage 2 panel wording is decided.** When the verdict is "Some evidence", the track-record line adds a short sentence: at small samples, this label can appear about 6% of the time even when the signal has no real edge. The 6% rounds the measured 5.7%.
 
 ## The real run (Stage 2)
 
