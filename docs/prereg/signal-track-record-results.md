@@ -131,8 +131,14 @@ At the user's decision, the completeness check (prereg §2) and the outcome bars
 1. **Early closes.** A session on NYSE's 1:00 PM early-close calendar for the span counts as complete when every half hour from 10:00 to 13:00 is there: 2023-07-03, 2023-11-24, 2024-07-03, 2024-11-29, 2024-12-24, 2025-07-03, 2025-11-28, 2025-12-24.
    - **Signal's inputs:** bars after 13:00 on those days are kept exactly as the page shows them, so the replay still matches the page.
    - **Outcomes:** only bars inside the official session count as entry or exit prices, so nothing after 13:00 on an early close.
-   - **Calendar check:** if SPY has any bar closing from 14:00 to 15:30 on a listed day, the calendar and the data disagree, and the run stops.
+   - **Calendar check (removed, see the note of 2026-12-01 below):** as first written, if SPY had any bar closing from 14:00 to 15:30 on a listed day, the run stopped.
 2. **Gaps Twelve Data itself lacks.** A missing half-hour close on a session passes only if a second fetch of that symbol lacks the same close. Any difference between the two fetches stops the run. Every confirmed gap is listed in `lib/track-record/results-v1.json`.
 3. **A count before any outcome.** After the replay, and before any outcome is computed, the run counts the scored onsets with an entry or exit on the four flagged sessions, from times alone. It records that count, then computes outcomes once. 2023-03-22 was an FOMC decision day.
 
 The checks are in `lib/track-record/checks.ts`, with tests. Neither the prereg's other rules nor the prereg file change.
+
+**Note, 2026-12-01, still before any statistic.** Attempt 3 stopped on the calendar check above.
+- **Why:** on 2023-07-03, a certain NYSE 1 PM early close, Twelve Data has every SPY half-hour bar from 10:00 to 16:00 (13 bars, confirmed with a 1-credit request of bar times only). They are prints after the close.
+- **Who added it:** the calendar check was this implementation's own safeguard, not part of the user's decision. It assumed an early close would have no afternoon bars, and Twelve Data's data contradicts that.
+- **What changed:** the check is removed. The user's rule handles that day as intended: complete at 10:00–13:00, later prints kept for the signal's inputs as the page shows them, and nothing after 13:00 in entry or exit prices.
+- **Aborts so far:** 3 (a rate limit, the flagged sessions, this check), each for a different cause.

@@ -18,12 +18,13 @@ export const EARLY_CLOSE = 13 * HOUR_MS;
 export const MAX_MOVE = 0.4;
 
 /**
- * NYSE's 1:00 PM early closes from 2023-01-23 to 2026-11-07, the bars' span. SPY's data must agree:
- * no bar closing 14:00–15:30 on these days.
+ * NYSE's 1:00 PM early closes from 2023-01-23 to 2026-11-07, the bars' span. Twelve Data may carry
+ * prints after 13:00 on them (on 2023-07-03, every half hour to 16:00): they're kept for the
+ * signal's inputs, as the page shows them, and left out of entry and exit prices.
  */
 export const EARLY_CLOSES = ["2023-07-03", "2023-11-24", "2024-07-03", "2024-11-29", "2024-12-24", "2025-07-03", "2025-11-28", "2025-12-24"];
 
-export type ProblemKind = "missing_daily" | "jump" | "calendar" | "fetches_disagree";
+export type ProblemKind = "missing_daily" | "jump" | "fetches_disagree";
 
 export interface BarProblem {
   symbol: string;
@@ -70,9 +71,8 @@ const expected = (last: number) => Array.from({ length: (last - FIRST_CLOSE) / H
  * Problems and gaps in the bars over the span's sessions (SPY's daily bars dated in [from, to]).
  * A session runs 10:00 to 16:00, or to 13:00 on an EARLY_CLOSES day; bars after 13:00 on those
  * days are left as they are (the page shows them) and checked no further.
- * - Problems stop the run: a symbol lacks the session's daily bar; SPY has a bar closing 14:00–15:30
- *   on an early close (the calendar disagrees with the data); after the page's split adjustment, a
- *   bar-to-bar move exceeds MAX_MOVE.
+ * - Problems stop the run: a symbol lacks the session's daily bar; after the page's split
+ *   adjustment, a bar-to-bar move exceeds MAX_MOVE.
  * - Gaps are half-hour closes a session should have and doesn't: they pass only if a second fetch
  *   finds exactly the same ones (confirmGaps).
  */
@@ -81,12 +81,6 @@ export function checkBars(benchmark: string, bars: Record<string, Bars>, from: s
   const gaps: BarGap[] = [];
   const sessions = bars[benchmark].daily.map(dailyDate).filter((d) => d >= from && d <= to);
   const early = new Set(EARLY_CLOSES);
-  const benchClocks = clocksByDate(bars[benchmark].halfHourly);
-  for (const date of sessions) {
-    if (!early.has(date)) continue;
-    const clocks = benchClocks.get(date) ?? new Set<number>();
-    if ([...clocks].some((c) => c > EARLY_CLOSE + HALF_HOUR_MS && c < FULL_CLOSE)) problems.push({ symbol: benchmark, kind: "calendar", date });
-  }
   for (const [symbol, b] of Object.entries(bars)) {
     const daily = new Set(b.daily.map(dailyDate));
     const clocks = clocksByDate(b.halfHourly);

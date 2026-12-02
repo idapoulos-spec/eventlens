@@ -36,7 +36,7 @@ describe("the real run's data checks (amended 2026-12-01)", () => {
     expect(check).toEqual({ problems: [], gaps: [{ symbol: "SPY", date: "2024-07-02", time: "11:00" }] });
   });
 
-  it("stops on a missing daily bar, a jump over 40%, or an early close whose data has an afternoon", () => {
+  it("stops on a missing daily bar or a jump over 40%; an early close with afternoon prints passes", () => {
     const jumpy = edt(FULL, 16);
     jumpy.half[8] = bar(jumpy.half[8].t, 150);
     const check = checkBars(
@@ -49,7 +49,9 @@ describe("the real run's data checks (amended 2026-12-01)", () => {
       "2024-07-02",
       "2024-07-03",
     );
-    expect(check.problems).toContainEqual({ symbol: "SPY", kind: "calendar", date: "2024-07-03" });
+    // SPY's early close carries every half hour to 16:00, as Twelve Data's 2023-07-03 does: no problem, no gap.
+    expect(check.problems.filter((p) => p.symbol === "SPY")).toEqual([]);
+    expect(check.gaps).toEqual([]);
     expect(check.problems).toContainEqual({ symbol: "NODAILY", kind: "missing_daily", date: "2024-07-02" });
     expect(check.problems).toContainEqual({ symbol: "JUMPY", kind: "jump", date: "2024-07-02" });
     expect(JSON.stringify(check)).not.toMatch(/\b(100|150)\b/);
