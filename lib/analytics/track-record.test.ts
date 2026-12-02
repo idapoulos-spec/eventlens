@@ -198,7 +198,7 @@ describe("replaying a period", () => {
       const label = labels[t] ?? "hold";
       return { decision: { label, rule: label === "hold" ? "no_lead" : "lean", lead: { lag: 1 } } as unknown as SignalDecision, beta: 1, end: null };
     };
-    const period = { meeting: "E", from: rows[7].t + TRACK_RECORD.asOfDelayMs, to: rows[27].t, rows };
+    const period = { meeting: "E", from: rows[7].t + TRACK_RECORD.asOfDelayMs, to: rows[27].t, segments: [{ from: -Infinity, rows }] };
     const moments = replayPeriod(period, [], fake);
     // Rows 7…26: the period starts with row 7's decision and ends before row 27's.
     expect(moments.map((m) => m.t)).toEqual(rows.slice(7, 27).map((r) => r.t));
@@ -209,6 +209,24 @@ describe("replaying a period", () => {
       [rows[15].t, "buy"],
       [rows[17].t, "sell"],
     ]);
+  });
+
+  it("reads a later segment's rows from its start, and a lean running across the boundary is still one onset", () => {
+    const rows = hourlyRows(4, (i) => (i >= 15 && i <= 17 ? 1 : 0));
+    const later = rows.map((r) => ({ ...r, kalshiValue: r.kalshiValue! * 2 }));
+    const seen: number[] = [];
+    const fake = ({ rows: r, asOf }: MomentInput): MomentSignal => {
+      seen.push(r === later ? 2 : 1);
+      const t = asOf - TRACK_RECORD.asOfDelayMs;
+      const label = t >= rows[15].t && t <= rows[17].t ? "buy" : "hold";
+      return { decision: { label, rule: label === "hold" ? "no_lead" : "lean", lead: { lag: 1 } } as unknown as SignalDecision, beta: 1, end: null };
+    };
+    const split = rows[16].t + TRACK_RECORD.asOfDelayMs;
+    const period = { meeting: "E", from: rows[7].t, to: rows[27].t, segments: [{ from: -Infinity, rows }, { from: split, rows: later }] };
+    const moments = replayPeriod(period, [], fake);
+    expect(moments.map((m) => m.t)).toEqual(rows.slice(7, 27).map((r) => r.t));
+    expect(seen).toEqual([1, 2, 2, 2, 2]);
+    expect(moments.filter((m) => m.onset).map((m) => m.t)).toEqual([rows[15].t]);
   });
 
   it("cuts every input at the as-of time: rows and closes settled by then, the last 90 days", () => {

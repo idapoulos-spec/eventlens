@@ -8,6 +8,7 @@ import { COMPUTE_SETTINGS, panelCore, secondaryLeaveOneOutSteps, secondarySignal
 import { rowsSince, type ResearchRow, type Resolution } from "./research";
 import { pendingSlots, SIGNAL, signalDecision, type SignalDecision, type SignalInput, type SignalRule } from "./signal";
 import { drain } from "./steps";
+import type { ScoredOnset } from "./track-record-stats";
 import type { TimePoint } from "./types";
 
 /**
@@ -168,14 +169,24 @@ export function signalAt(moment: MomentInput): MomentSignal {
 
 // ---- The replay of one meeting period ----
 
+export interface ReplaySegment {
+  /** These rows serve decisions from here on (ms), until the next segment's `from`. */
+  from: number;
+  /** The front event's rows against the stock, oldest first, from at least 90 days before `from`. */
+  rows: readonly ResearchRow[];
+}
+
 export interface ReplayPeriod {
   /** The front meeting's event: the cluster its onsets belong to. */
   meeting: string;
-  /** As-of times in [from, to) read this period's rows. */
+  /** Decisions made in [from, to) read this period's front event. */
   from: number;
   to: number;
-  /** The front event's rows against the stock, oldest first, from at least 90 days before `from`. */
-  rows: readonly ResearchRow[];
+  /**
+   * Its rows, oldest segment first. An outcome market listed during the period starts a new
+   * segment, so a market listed later never changes an earlier decision; usually there's one.
+   */
+  segments: readonly ReplaySegment[];
 }
 
 export type MomentLabel = "buy" | "sell" | "hold";
@@ -197,34 +208,38 @@ export interface Moment {
 }
 
 /**
- * Every moment of a period: each of its rows whose decision time falls in the period. Moments
- * where no lean was possible (mayLean) hold without computing the signal; the others get the
- * frozen signal. A lean is an onset when the moment before it in the period wasn't the same lean
- * (the period's first moment counts as following a hold).
+ * Every moment of a period: each row whose decision time falls in the period (in its segment).
+ * Moments where no lean was possible (mayLean) hold without computing the signal; the others get
+ * the frozen signal. A lean is an onset when the moment before it in the period wasn't the same
+ * lean (the period's first moment counts as following a hold).
  */
 export function replayPeriod(period: ReplayPeriod, closes: readonly TimePoint[], signal: (m: MomentInput) => MomentSignal = signalAt): Moment[] {
-  const { changes } = computeChanges([...period.rows], TRACK_RECORD.scale);
   const moments: Moment[] = [];
   let previous: MomentLabel = "hold";
-  for (const row of period.rows) {
-    const asOf = row.t + TRACK_RECORD.asOfDelayMs;
-    if (asOf < period.from || asOf >= period.to) continue;
-    let label: MomentLabel = "hold";
-    let rule: Moment["rule"] = "prefilter";
-    let lag: number | null = null;
-    let beta: number | null = null;
-    if (mayLean(changes, row, TRACK_RECORD.resolution, TRACK_RECORD.threshold)) {
-      const s = signal({ rows: period.rows, closes, asOf });
-      rule = s.decision.rule;
-      if (s.decision.label === "buy" || s.decision.label === "sell") {
-        label = s.decision.label;
-        lag = s.decision.lead!.lag;
-        beta = s.beta;
+  period.segments.forEach((segment, i) => {
+    const from = Math.max(period.from, segment.from);
+    const to = Math.min(period.to, i + 1 < period.segments.length ? period.segments[i + 1].from : Infinity);
+    const { changes } = computeChanges([...segment.rows], TRACK_RECORD.scale);
+    for (const row of segment.rows) {
+      const asOf = row.t + TRACK_RECORD.asOfDelayMs;
+      if (asOf < from || asOf >= to) continue;
+      let label: MomentLabel = "hold";
+      let rule: Moment["rule"] = "prefilter";
+      let lag: number | null = null;
+      let beta: number | null = null;
+      if (mayLean(changes, row, TRACK_RECORD.resolution, TRACK_RECORD.threshold)) {
+        const s = signal({ rows: segment.rows, closes, asOf });
+        rule = s.decision.rule;
+        if (s.decision.label === "buy" || s.decision.label === "sell") {
+          label = s.decision.label;
+          lag = s.decision.lead!.lag;
+          beta = s.beta;
+        }
       }
+      moments.push({ meeting: period.meeting, t: row.t, asOf, label, rule, lag, beta, onset: label !== "hold" && label !== previous });
+      previous = label;
     }
-    moments.push({ meeting: period.meeting, t: row.t, asOf, label, rule, lag, beta, onset: label !== "hold" && label !== previous });
-    previous = label;
-  }
+  });
   return moments;
 }
 
@@ -312,4 +327,24 @@ export function outcomeAt(stock: PriceSeries, benchmark: PriceSeries, asOf: numb
   if (be === undefined || bx === undefined) return null;
   const value = Math.log(stock.close[x] / stock.close[e]) - beta * Math.log(benchmark.close[bx] / benchmark.close[be]);
   return { entry: stock.t[e], exit: stock.t[x], value };
+}
+
+/**
+ * A ticker's onsets with their outcomes at each horizon, ready for scoring. An entry is never at or
+ * before the decision: that would score a lean on a price it had already seen.
+ */
+export function scoredOnsets(moments: readonly Moment[], ticker: string, stock: PriceSeries, benchmark: PriceSeries): ScoredOnset[] {
+  return moments
+    .filter((m) => m.onset)
+    .map((m) => ({
+      meeting: m.meeting,
+      hour: `${m.meeting}@${m.t}`,
+      ticker,
+      direction: m.label === "buy" ? 1 : -1,
+      returns: TRACK_RECORD.horizons.map((h) => {
+        const o = outcomeAt(stock, benchmark, m.asOf, h, m.beta!);
+        if (o && o.entry <= m.asOf) throw new Error("An entry at or before its decision");
+        return o?.value ?? null;
+      }),
+    }));
 }
