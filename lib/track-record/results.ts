@@ -36,6 +36,18 @@ export interface TrackRecordResults {
   };
   /** Bars fetched per symbol (counts only), and Twelve Data requests in all. */
   data: { bars: Record<string, { halfHourly: number; daily: number }>; requests: number };
+  /** The data deviation of 2026-12-01, decided before any statistic (docs/prereg/signal-track-record-results.md). */
+  deviations: {
+    date: string;
+    /** NYSE early closes in the span: outcomes use no bar after 13:00 on them. */
+    earlyCloses: string[];
+    /** Symbols fetched twice to confirm their gaps, and the gaps both fetches had (symbol, date, time). */
+    refetched: string[];
+    gaps: { symbol: string; date: string; time: string }[];
+    /** The sessions the prereg's check flagged, and the scored onsets entered or left on them (counted before any outcome). */
+    flaggedSessions: string[];
+    affectedOnsets: number;
+  };
   moments: {
     /** Every stock's every moment. */
     total: number;

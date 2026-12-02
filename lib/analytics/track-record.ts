@@ -297,14 +297,12 @@ export interface Outcome {
 }
 
 /**
- * The stock's market-adjusted return over `h` sessions after a decision made at `asOf`. Entry is
- * the close of the first bar ending after the as-of time: later that session, or, if none ends
- * after it that session, the next session's first bar. Exit is the last bar ending at or before
- * the entry's New York clock time, `h` sessions after the entry's session. The benchmark must
- * have bars at both times. Null when either side lacks a bar.
+ * Where an onset's position is entered and left, by bar index in `stock`, from times alone: entry
+ * is the close of the first bar ending after the as-of time (later that session, or, if none ends
+ * after it that session, the next session's first bar); exit is the last bar ending at or before
+ * the entry's New York clock time, `h` sessions after the entry's session. Null without such bars.
  */
-export function outcomeAt(stock: PriceSeries, benchmark: PriceSeries, asOf: number, h: number, beta: number, clockOf: ClockOf = newYorkClock): Outcome | null {
-  // The first bar ending after the as-of time.
+export function entryExitAt(stock: PriceSeries, asOf: number, h: number, clockOf: ClockOf = newYorkClock): { entry: number; exit: number } | null {
   let lo = 0;
   let hi = stock.t.length;
   while (lo < hi) {
@@ -321,7 +319,17 @@ export function outcomeAt(stock: PriceSeries, benchmark: PriceSeries, asOf: numb
   const end = exitSession + 1 < stock.sessionStart.length ? stock.sessionStart[exitSession + 1] : stock.t.length;
   let x = -1;
   for (let i = first; i < end && clockOf(stock.t[i]) <= clock; i++) x = i;
-  if (x < 0) return null;
+  return x < 0 ? null : { entry: e, exit: x };
+}
+
+/**
+ * The stock's market-adjusted return over `h` sessions after a decision made at `asOf`, entered and
+ * left as entryExitAt says. The benchmark must have bars at both times. Null when either side lacks a bar.
+ */
+export function outcomeAt(stock: PriceSeries, benchmark: PriceSeries, asOf: number, h: number, beta: number, clockOf: ClockOf = newYorkClock): Outcome | null {
+  const ix = entryExitAt(stock, asOf, h, clockOf);
+  if (!ix) return null;
+  const { entry: e, exit: x } = ix;
   const be = benchmark.byT.get(stock.t[e]);
   const bx = benchmark.byT.get(stock.t[x]);
   if (be === undefined || bx === undefined) return null;

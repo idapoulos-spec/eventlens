@@ -15,6 +15,7 @@ import { researchStockPoints } from "@/lib/history/window";
 import { benchmarkPoints } from "@/lib/market-data/benchmark-series";
 import { adjustIntradayForSplits } from "@/lib/market-data/session";
 import type { StockBar } from "@/lib/market-data/types";
+import { officialSession } from "./checks";
 import type { MeetingPeriod } from "./periods";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -41,21 +42,33 @@ export interface StockSide {
   series: PriceSeries;
 }
 
-/** The page's stock points (researchStockPoints) and outcome bars, from bars split-adjusted as the page adjusts them. */
-export function stockSide({ halfHourly, daily }: Bars): StockSide {
+/** How outcome bars are chosen: every bar, or (the real run, amended 2026-12-01) only those inside the official session. */
+export interface SideOptions {
+  officialOutcomes?: boolean;
+}
+
+const outcomeSeries = (adjusted: StockBar[], { officialOutcomes = false }: SideOptions) =>
+  priceSeries((officialOutcomes ? officialSession(adjusted) : adjusted).map((b) => ({ t: b.t, value: b.close })));
+
+/**
+ * The page's stock points (researchStockPoints) and outcome bars, from bars split-adjusted as the
+ * page adjusts them. The signal's inputs keep every bar, as the page shows them; with
+ * `officialOutcomes`, entry and exit prices skip bars after 13:00 on an early close.
+ */
+export function stockSide({ halfHourly, daily }: Bars, options: SideOptions = {}): StockSide {
   const adjusted = adjustIntradayForSplits(halfHourly, daily);
   return {
     hourly: researchStockPoints({ halfHourly: adjusted, daily, fetchedAt: SETTLED, end: null }).hourly,
-    series: priceSeries(adjusted.map((b) => ({ t: b.t, value: b.close }))),
+    series: outcomeSeries(adjusted, options),
   };
 }
 
-/** The benchmark's hourly closes as the page reads them (benchmarkPoints), and its outcome bars. */
-export function benchmarkSide(symbol: string, { halfHourly, daily }: Bars): StockSide {
+/** The benchmark's hourly closes as the page reads them (benchmarkPoints), and its outcome bars (as stockSide). */
+export function benchmarkSide(symbol: string, { halfHourly, daily }: Bars, options: SideOptions = {}): StockSide {
   const adjusted = adjustIntradayForSplits(halfHourly, daily);
   return {
     hourly: benchmarkPoints(symbol, adjusted, daily, SETTLED, SETTLED).hourly,
-    series: priceSeries(adjusted.map((b) => ({ t: b.t, value: b.close }))),
+    series: outcomeSeries(adjusted, options),
   };
 }
 

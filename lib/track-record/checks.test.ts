@@ -1,54 +1,73 @@
 import { describe, expect, it } from "vitest";
 import type { StockBar } from "@/lib/market-data/types";
-import { checkBars } from "./checks";
+import { checkBars, confirmGaps, officialSession } from "./checks";
 import { signalList } from "./results";
 
 const MIN = 60 * 1000;
-// Monday 2026-01-05 and Tuesday 2026-01-06; 9:30 New York (EST) is 14:30 UTC.
-const DAYS = [Date.UTC(2026, 0, 5), Date.UTC(2026, 0, 6)];
 const bar = (t: number, close: number): StockBar => ({ t, open: close, high: close, low: close, close, volume: 1 });
-
-/** A session's 30-minute bars closing 10:00…`lastHour`:00 New York, and its daily bar. */
-function session(day: number, lastHour: number, price = 100): { half: StockBar[]; daily: StockBar } {
-  const half: StockBar[] = [];
-  for (let c = day + 15 * 60 * MIN; c <= day + (lastHour + 5) * 60 * MIN; c += 30 * MIN) half.push(bar(c, price));
-  return { half, daily: bar(day, price) };
-}
 
 function bars(sessions: { half: StockBar[]; daily: StockBar }[]) {
   return { halfHourly: sessions.flatMap((s) => s.half), daily: sessions.map((s) => s.daily) };
 }
 
-describe("the real run's data checks", () => {
-  it("passes full sessions, an early close included", () => {
-    const spy = bars([session(DAYS[0], 16), session(DAYS[1], 13)]);
-    const nvda = bars([session(DAYS[0], 16, 50), session(DAYS[1], 13, 50)]);
-    expect(checkBars("SPY", { SPY: spy, NVDA: nvda }, "2026-01-05", "2026-01-06")).toEqual([]);
+describe("the real run's data checks (amended 2026-12-01)", () => {
+  // 2024-07-03 is an NYSE early close (1 PM); 2024-07-02 a full session.
+  const FULL = Date.UTC(2024, 6, 2);
+  const EARLY = Date.UTC(2024, 6, 3);
+  // In July New York is on EDT: 10:00 is 14:00 UTC.
+  const edt = (day: number, lastHour: number, price = 100, extra: number[] = []) => {
+    const half: StockBar[] = [];
+    for (let c = day + 14 * 60 * MIN; c <= day + (lastHour + 4) * 60 * MIN; c += 30 * MIN) half.push(bar(c, price));
+    for (const h of extra) half.push(bar(day + (h + 4) * 60 * MIN, price));
+    return { half: half.sort((a, b) => a.t - b.t), daily: bar(day, price) };
+  };
+
+  it("passes full sessions and an early close complete to 13:00, keeping its later prints", () => {
+    // Twelve Data's early closes carry a 13:30 print, and sometimes a 16:00 one.
+    const spy = bars([edt(FULL, 16), edt(EARLY, 13, 100, [13.5, 16])]);
+    const nvda = bars([edt(FULL, 16, 50), edt(EARLY, 13, 50, [13.5])]);
+    expect(checkBars("SPY", { SPY: spy, NVDA: nvda }, "2024-07-02", "2024-07-03")).toEqual({ problems: [], gaps: [] });
   });
 
-  it("names a missing bar, a missing daily bar, a benchmark session that ends oddly, and a jump: by symbol and date", () => {
-    const spy = bars([session(DAYS[0], 16), session(DAYS[1], 15)]);
-    const gappy = session(DAYS[0], 16);
-    gappy.half.splice(5, 1);
-    const jumpy = session(DAYS[0], 16);
+  it("lists a missing half hour as a gap, by symbol, date, and time, with no price", () => {
+    const spy = edt(FULL, 16);
+    spy.half.splice(2, 1);
+    const check = checkBars("SPY", { SPY: bars([spy, edt(EARLY, 13)]) }, "2024-07-02", "2024-07-03");
+    expect(check).toEqual({ problems: [], gaps: [{ symbol: "SPY", date: "2024-07-02", time: "11:00" }] });
+  });
+
+  it("stops on a missing daily bar, a jump over 40%, or an early close whose data has an afternoon", () => {
+    const jumpy = edt(FULL, 16);
     jumpy.half[8] = bar(jumpy.half[8].t, 150);
-    const problems = checkBars(
+    const check = checkBars(
       "SPY",
       {
-        SPY: spy,
-        GAPPY: { halfHourly: gappy.half, daily: [gappy.daily, session(DAYS[1], 16).daily] },
-        NODAILY: { halfHourly: session(DAYS[0], 16).half, daily: [] },
-        JUMPY: bars([jumpy, session(DAYS[1], 16)]),
+        SPY: bars([edt(FULL, 16), edt(EARLY, 16)]),
+        NODAILY: { halfHourly: [...edt(FULL, 16).half, ...edt(EARLY, 13).half], daily: [] },
+        JUMPY: bars([jumpy, edt(EARLY, 13)]),
       },
-      "2026-01-05",
-      "2026-01-06",
+      "2024-07-02",
+      "2024-07-03",
     );
-    expect(problems).toContainEqual({ symbol: "SPY", kind: "benchmark_session", date: "2026-01-06" });
-    expect(problems).toContainEqual({ symbol: "GAPPY", kind: "missing_bars", date: "2026-01-05" });
-    expect(problems).toContainEqual({ symbol: "NODAILY", kind: "missing_daily", date: "2026-01-05" });
-    expect(problems).toContainEqual({ symbol: "JUMPY", kind: "jump", date: "2026-01-05" });
-    // A problem carries no price.
-    expect(JSON.stringify(problems)).not.toMatch(/\b(100|150)\b/);
+    expect(check.problems).toContainEqual({ symbol: "SPY", kind: "calendar", date: "2024-07-03" });
+    expect(check.problems).toContainEqual({ symbol: "NODAILY", kind: "missing_daily", date: "2024-07-02" });
+    expect(check.problems).toContainEqual({ symbol: "JUMPY", kind: "jump", date: "2024-07-02" });
+    expect(JSON.stringify(check)).not.toMatch(/\b(100|150)\b/);
+  });
+
+  it("passes a gap only if a second fetch has exactly the same gaps", () => {
+    const gap = { symbol: "SPY", date: "2023-03-22", time: "11:00" };
+    expect(confirmGaps([gap], [gap])).toEqual([]);
+    expect(confirmGaps([gap], [])).toEqual([{ symbol: "SPY", kind: "fetches_disagree", date: "2023-03-22" }]);
+    expect(confirmGaps([], [{ ...gap, time: "11:30" }])).toEqual([{ symbol: "SPY", kind: "fetches_disagree", date: "2023-03-22" }]);
+  });
+
+  it("leaves bars after 13:00 on an early close out of entry and exit prices only", () => {
+    const early = edt(EARLY, 13, 100, [13.5, 16]).half;
+    const full = edt(FULL, 16).half;
+    const kept = officialSession([...full, ...early]);
+    expect(kept.length).toBe(full.length + 7);
+    expect(kept.at(-1)!.t).toBe(EARLY + 17 * 60 * MIN);
   });
 });
 

@@ -108,4 +108,31 @@ Nothing below re-ran a null simulation, changed a rule, or touched the pre-regis
 
 ## The real run (Stage 2)
 
-Not run. It waits for the user's approval.
+The user approved Stage 2 on 2026-12-01.
+
+### Aborted attempts (none is the run)
+
+Each attempt stopped before any statistic, as the prereg requires.
+
+1. **Attempt 1:** Twelve Data answered 429 (rate limit) on the 21st request at 8.5 s spacing. The run now waits 12 s between requests (`0b02c21`), which changes fetch timing only.
+2. **Attempt 2:** all 28 requests succeeded, but the prereg's completeness check flagged four SPY sessions. A diagnostic fetch (4 credits, bar times only) showed these are features of Twelve Data's data, so another retry couldn't pass. Times are New York:
+
+   | Date | SPY's half-hour bars at Twelve Data |
+   | --- | --- |
+   | 2023-03-22 (full session, an FOMC decision day) | 12 of 13; the bar closing at 11:00 is missing |
+   | 2024-07-03 (1 PM early close) | 10:00–13:00 complete, plus a 13:30 print |
+   | 2024-11-29 (1 PM early close) | 10:00–13:00 complete, plus 13:30 and 16:00 prints |
+   | 2024-12-24 (1 PM early close) | 10:00–13:00 complete, plus 13:30 and 16:00 prints |
+
+### Data deviation, decided 2026-12-01 before any statistic was computed
+
+At the user's decision, the completeness check (prereg §2) and the outcome bars change as follows. Nothing else changes: not the signal, the replay, the minimum sample, the statistics, or the verdicts.
+
+1. **Early closes.** A session on NYSE's 1:00 PM early-close calendar for the span counts as complete when every half hour from 10:00 to 13:00 is there: 2023-07-03, 2023-11-24, 2024-07-03, 2024-11-29, 2024-12-24, 2025-07-03, 2025-11-28, 2025-12-24.
+   - **Signal's inputs:** bars after 13:00 on those days are kept exactly as the page shows them, so the replay still matches the page.
+   - **Outcomes:** only bars inside the official session count as entry or exit prices, so nothing after 13:00 on an early close.
+   - **Calendar check:** if SPY has any bar closing from 14:00 to 15:30 on a listed day, the calendar and the data disagree, and the run stops.
+2. **Gaps Twelve Data itself lacks.** A missing half-hour close on a session passes only if a second fetch of that symbol lacks the same close. Any difference between the two fetches stops the run. Every confirmed gap is listed in `lib/track-record/results-v1.json`.
+3. **A count before any outcome.** After the replay, and before any outcome is computed, the run counts the scored onsets with an entry or exit on the four flagged sessions, from times alone. It records that count, then computes outcomes once. 2023-03-22 was an FOMC decision day.
+
+The checks are in `lib/track-record/checks.ts`, with tests. Neither the prereg's other rules nor the prereg file change.
