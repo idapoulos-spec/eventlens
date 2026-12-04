@@ -175,7 +175,14 @@ function BenchmarkField({ benchmark, stockSymbol }: { benchmark: Benchmark; stoc
 
   let state: ReactNode;
   if (status.state === "loading") {
-    state = <>Loading {status.choice.symbol}…</>;
+    state =
+      status.retryAt === undefined ? (
+        <>Loading {status.choice.symbol}…</>
+      ) : (
+        <>
+          {status.choice.symbol} didn’t load. Trying again at {new Date(status.retryAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit" })}…
+        </>
+      );
   } else if (status.state === "error") {
     state = (
       <span className="text-down">
