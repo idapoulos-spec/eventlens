@@ -47,12 +47,17 @@ const sha = (text: string) => createHash("sha256").update(text).digest("hex").sl
 /** A closed glossary marker: the term in a button, and an empty live region for its definition. */
 const TERM_MARKER = /<span data-term=""[^>]*><button type="button" aria-expanded="false"[^>]*>([^<]*)<\/button><span role="status"><\/span><\/span>/g;
 
-/** The markup the pins cover: everything but the controls added for studies and reports and the plain-English card, with terms read back as text. */
+/** The rolling correlation's summary, reworded 2026-12-04 from "from X to Y (latest Z)", with "—" for a latest window without a value. */
+const ROLLING_SUMMARY =
+  /(How the correlation moved over time:) it ranged between (\S+) and (\S+) \((?:latest ([^\s)]+)|no latest value: one series didn&#x27;t move in that window)\)/g;
+
+/** The markup the pins cover: everything but the controls added for studies and reports and the plain-English card, with terms read back as text and the rolling summary as first worded. */
 export function pinnedMarkup(html: string): string {
   return html
     .replace(/<section data-report-controls[\s\S]*?<\/section>/g, "")
     .replace(/<section data-plain-english[\s\S]*?<\/section>/g, "")
-    .replace(TERM_MARKER, "$1");
+    .replace(TERM_MARKER, "$1")
+    .replace(ROLLING_SUMMARY, (_, lead, min, max, latest = "—") => `${lead} from ${min} to ${max} (latest ${latest})`);
 }
 
 let db: TestDb;
@@ -133,6 +138,7 @@ describe("the Research panel's markup is unchanged", () => {
     stubWorld([LIVE_MARKET]);
     const html = await marketMarkup("NVDA", LIVE_MARKET.ticker);
     expect(html).toContain("Same-hour correlation");
+    expect(html).toMatch(/it ranged between \S+ and \S+ \(latest [+−]\d\.\d\d\)\./);
     // The plain-English card is there, and left out of the pin; so are the glossary markers, read back as their terms.
     expect(html).toContain("<section data-plain-english");
     expect(html.replace(/<section data-plain-english[\s\S]*?<\/section>/g, "").match(TERM_MARKER)?.length).toBeGreaterThanOrEqual(6);
@@ -151,6 +157,7 @@ describe("the Research panel's markup is unchanged", () => {
     await store([SETTLED_MARKET]);
     const html = await withStore(() => marketMarkup("TLT", SETTLED_MARKET.ticker));
     expect(html).toContain("in windows ending at the market&#x27;s close");
+    expect(html).toContain("(no latest value: one series didn&#x27;t move in that window).");
     // Re-taken 2026-10-26 for the same one-word subtitle fix, and nothing else; and 2026-11-16 for the footer's wording only (above).
     expect(sha(pinnedMarkup(html))).toBe("db8fa002462ddf52");
   });
