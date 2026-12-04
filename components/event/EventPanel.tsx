@@ -141,7 +141,7 @@ export function EventPanel({ event }: { event: EventAnalysis }) {
         <div className="mt-4">
           <Notice
             tone="info"
-            title={`Event settled: ${event.ladder ? `monthly CPI change of ${event.decided.label}` : event.decided.label}`}
+            title={`Event settled: ${event.ladder ? `Kalshi counted the monthly CPI change as ${event.decided.label}` : event.decided.label}`}
             message="Trading has ended. The figures below are the last ones before the first outcome closed, not live quotes."
           />
         </div>

@@ -65,7 +65,7 @@ describe("a CPI event's panel", () => {
   });
 
   it("says what a settled event reported", () => {
-    expect(text(event({ phase: "settled", decided: { ticker: "KXCPI-26NOV-T0.2", label: "0.3%" } }))).toContain("Event settled: monthly CPI change of 0.3%");
+    expect(text(event({ phase: "settled", decided: { ticker: "KXCPI-26NOV-T0.2", label: "0.3%" } }))).toContain("Event settled: Kalshi counted the monthly CPI change as 0.3%");
   });
 
   it("leaves a Fed decision’s level in bp", () => {

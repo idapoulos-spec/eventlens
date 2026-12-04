@@ -204,8 +204,9 @@ async function History({ data }: { data: EventResult }) {
 
 async function Weights({ data }: { data: EventResult }) {
   const e = await data;
-  const card = (content: ReactNode, subtitle = "Each outcome’s share of Σp: the weights behind E") => (
-    <Card title="Outcome probabilities" subtitle={subtitle}>
+  const ladder = e.ok && e.data.ladder !== null;
+  const card = (content: ReactNode) => (
+    <Card title="Outcome probabilities" subtitle={ladder ? "The chance of each reported monthly CPI change" : "Each outcome’s share of Σp: the weights behind E"}>
       {content}
     </Card>
   );
@@ -214,7 +215,7 @@ async function Weights({ data }: { data: EventResult }) {
   if (why) return card(<Notice tone="info" title="No expected value" message={why} />);
   if (e.data.ladder) {
     if (!e.data.ladder.chances) return card(<Notice tone="info" title="No chances right now" message="There’s no expected value at the moment, so there’s nothing to show." />);
-    return card(<ReportedChances chances={e.data.ladder.chances} />, "The chance of each reported monthly CPI change");
+    return card(<ReportedChances chances={e.data.ladder.chances} />);
   }
   const outcomes = e.data.outcomes.filter((o) => o.value !== null).map((o) => ({ ticker: o.ticker, label: o.label, value: o.value! }));
   return card(<OutcomeWeightsChart points={e.data.weights} outcomes={outcomes} to={e.data.to} unit={e.data.unit} />);
