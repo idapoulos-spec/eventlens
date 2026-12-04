@@ -23,6 +23,8 @@ const STYLE = `
   dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0 0 10px; }
   dt { color: #5b6470; }
   dd { margin: 0; }
+  .scroll { overflow-x: auto; }
+  .scroll:focus-visible { outline: 2px solid #1d5fb8; outline-offset: 2px; }
   table { border-collapse: collapse; width: 100%; margin: 4px 0 6px; font-size: 12px; font-variant-numeric: tabular-nums; break-inside: avoid; }
   th, td { border-bottom: 1px solid #e3e6ea; padding: 4px 8px 4px 0; text-align: left; vertical-align: top; }
   th { color: #5b6470; font-weight: 600; }
@@ -37,7 +39,7 @@ const STYLE = `
   .toolbar { position: sticky; top: 0; background: #f4f6f8; border-bottom: 1px solid #d9dde3; padding: 8px 20px; text-align: right; }
   .toolbar button { font: inherit; padding: 6px 12px; border: 1px solid #b8bfc8; border-radius: 6px; background: #fff; cursor: pointer; }
   @page { margin: 16mm 14mm; }
-  @media print { .toolbar { display: none; } main { padding: 0; max-width: none; } a { color: inherit; } }
+  @media print { .toolbar { display: none; } .scroll { overflow: visible; } main { padding: 0; max-width: none; } a { color: inherit; } }
 `;
 
 function block(b: Block): string {
@@ -51,9 +53,12 @@ function block(b: Block): string {
     case "facts":
       return `<dl>${b.rows.map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd>`).join("")}</dl>`;
     case "table":
-      return `<table><thead><tr>${b.head.map((h) => `<th scope="col">${escapeHtml(h)}</th>`).join("")}</tr></thead><tbody>${b.rows
+      // Wider than a phone's screen, a table scrolls sideways in its own box: its numbers are read down a column.
+      return `<div class="scroll" tabindex="0" role="region" aria-label="${escapeHtml(`Table: ${b.head.filter(Boolean).join(", ")}`)}"><table><thead><tr>${b.head
+        .map((h) => `<th scope="col">${escapeHtml(h)}</th>`)
+        .join("")}</tr></thead><tbody>${b.rows
         .map((r) => `<tr>${r.map((c) => `<td>${escapeHtml(c)}</td>`).join("")}</tr>`)
-        .join("")}</tbody></table>${b.note ? `<p class="note">${escapeHtml(b.note)}</p>` : ""}`;
+        .join("")}</tbody></table></div>${b.note ? `<p class="note">${escapeHtml(b.note)}</p>` : ""}`;
     case "callout":
       return `<div class="callout"><p>${escapeHtml(b.title)}</p><ul>${b.items.map((i) => `<li>${escapeHtml(i)}</li>`).join("")}</ul></div>`;
     case "chart":

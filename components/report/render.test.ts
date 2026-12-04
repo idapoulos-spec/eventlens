@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { renderHtml } from "@/lib/report/html";
 import { renderMarkdown } from "@/lib/report/markdown";
 import type { Report } from "@/lib/report/model";
-import { asSentence } from "./analysisReport";
+import { asSentence, rollingRange } from "./analysisReport";
 import { cleanAuthor, readAuthor, writeAuthor, AUTHOR_STORAGE_KEY } from "./author";
 
 const report = (over: Partial<Report> = {}): Report => ({
@@ -49,6 +49,21 @@ describe("renderHtml", () => {
     expect(html).toContain("Prepared by Ida &lt;b&gt;&amp;&lt;/b&gt; co");
     expect(html).toContain('href="http://localhost/?stock=TLT&amp;kalshi=X&quot;onload=1"');
     expect(html).toContain("@media print");
+  });
+
+  it("puts each table in its own scroll box, reachable by keyboard, that print leaves open", () => {
+    const html = renderHtml(report());
+    expect(html).toContain('<div class="scroll" tabindex="0" role="region" aria-label="Table: Lag, r"><table>');
+    expect(html).toContain("</table></div><p class=\"note\">Note</p>");
+    expect(html).toMatch(/\.scroll \{ overflow-x: auto;/);
+    expect(html).toMatch(/@media print \{[^\n]*\.scroll \{ overflow: visible; \}/);
+  });
+});
+
+describe("the rolling correlation's sentence", () => {
+  it("gives the range and the latest value, or why there isn't one", () => {
+    expect(rollingRange([-0.2, 0.41, 0.1], 0.1)).toBe("ranged between −0.20 and +0.41 (latest +0.10)");
+    expect(rollingRange([-0.2, 0.41], null)).toBe("ranged between −0.20 and +0.41 (no latest value: one series didn’t move in that window)");
   });
 });
 
