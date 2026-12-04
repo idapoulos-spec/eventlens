@@ -72,7 +72,7 @@ describe("a CPI event's panel", () => {
   });
 
   it("says why an event is left out, and still lists its prices", () => {
-    const t = text(event({ ladder: { excluded: "It has only 4 strikes, too few for an expected value.", chances: null }, current: null }));
+    const t = text(event({ ladder: { excluded: "It has only 4 strikes (the levels Kalshi takes bets on), and an expected value needs at least 5.", chances: null }, current: null }));
     expect(t).toContain("Left out of the study");
     expect(t).toContain("only 4 strikes");
     expect(t).toContain("Above 0.2%");

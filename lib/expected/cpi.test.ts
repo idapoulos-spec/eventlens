@@ -14,8 +14,8 @@ describe("the rules", () => {
 
   it("leave out short ladders and the shutdown's months", () => {
     expect(listedExclusion("KXCPI-26OCT", 5)).toBeNull();
-    expect(listedExclusion("CPI-21JUN", 1)).toContain("only 1 strike,");
-    expect(listedExclusion("CPI-22FEB", 4)).toContain("only 4 strikes,");
+    expect(listedExclusion("CPI-21JUN", 1)).toContain("only 1 strike (");
+    expect(listedExclusion("CPI-22FEB", 4)).toContain("only 4 strikes (");
     for (const e of ["KXCPI-25OCT", "KXCPI-25NOV"]) expect(listedExclusion(e, 6)).toContain("shutdown");
     expect(listedExclusion("KXCPI-25DEC", 6)).toBeNull();
   });

@@ -27,12 +27,15 @@ export interface CandidateInput {
   sameAs90: boolean;
 }
 
+/** Why a longer window can't be tested when its older prices didn't load. */
+export const LONG_FAILED = "Its older Kalshi prices couldn't be loaded, so this longer window can't be tested. Try 90 days or less.";
+
 export function candidateInput(stock: ScanStock, benchmark: BenchmarkSeries, kalshi: ScanKalshi, choice: WindowChoice, chosen: Resolution): Result<CandidateInput> {
   const { research, fetchedAt } = candidateBars(stock, kalshi);
   let rows: ResearchRows;
   let long: LongRows | null = null;
   if (kalshi.kind === "market") {
-    if (kalshi.points.length === 0) return fail("no_history", "Kalshi has no price history for it in the 90 days to its end.");
+    if (kalshi.points.length === 0) return fail("no_history", "Kalshi has no prices for it in the 90 days before its window ends.");
     rows = marketResearchRows({ kalshi: kalshi.points, closeTime: kalshi.closeTime, research, fetchedAt });
     if (kalshi.long) {
       long = marketLongRows({ history: { ...kalshi.long, provenance: NO_PROVENANCE }, closeTime: kalshi.closeTime, research, fetchedAt });
@@ -41,7 +44,7 @@ export function candidateInput(stock: ScanStock, benchmark: BenchmarkSeries, kal
     rows = eventResearchRows({ marks: kalshi.marks, research, fetchedAt });
     if (kalshi.long) long = eventLongRows({ marks: kalshi.long.marks, start: kalshi.long.start, research, fetchedAt });
   }
-  if (!rowsOverlap(rows)) return fail("no_overlap", "Its Kalshi history and the stock's prices don't overlap while it was trading.");
+  if (!rowsOverlap(rows)) return fail("no_overlap", "Kalshi and the stock have no prices at the same times, so there's nothing to compare.");
 
   const { hourly, daily, asOf } = lastRows(rows);
   const resolution: Resolution = choice === 7 ? "hourly" : chosen;
@@ -54,7 +57,7 @@ export function candidateInput(stock: ScanStock, benchmark: BenchmarkSeries, kal
     const full = rowsSince(resolution === "hourly" ? plan.rows.hourly : plan.rows.daily, plan.from);
     return ok({ input: { full, from: -Infinity, resolution, scale, closes }, asOf, sameAs90: false });
   }
-  if (plan.kind !== "loaded") return fail("unavailable", "Its longer history couldn't be read.");
+  if (plan.kind !== "loaded") return fail("unavailable", LONG_FAILED);
   const full = resolution === "hourly" ? hourly : daily;
   return ok({ input: { full, from: asOf - plan.days * DAY_MS, resolution, scale, closes }, asOf, sameAs90: plan.sameAs90 });
 }

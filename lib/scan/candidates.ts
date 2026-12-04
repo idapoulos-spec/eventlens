@@ -75,7 +75,7 @@ export function eventCandidate(event: { ticker: string; series: string | null; t
   const supported = supportedEvent(ticker);
   // A ladder's markets never count past its release (lib/expected/releases.ts).
   const markets = supported?.ladder ? beforeRelease(event.markets) : event.markets;
-  if (markets.length === 0) return fail("no_markets", "Kalshi lists no markets for it.");
+  if (markets.length === 0) return fail("no_markets", "Kalshi lists no markets for this event, so there's nothing to test.");
   if (supported) {
     const leftOut = supported.ladder ? listedExclusion(ticker, markets.length) : null;
     if (leftOut) return fail("left_out", leftOut);

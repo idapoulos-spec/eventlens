@@ -138,7 +138,7 @@ function noExpected(e: EventAnalysis): string | null {
   if (unmapped) return unmapped;
   if (!e.marks.some((m) => m.value !== null)) {
     const reasons = [...new Set(e.marks.map((m) => m.missing).filter((r) => r !== null))];
-    return `E is missing at every hour in the window: ${reasons.map((r) => MISSING_TEXT[r!]).join("; ")}.`;
+    return `This event has no expected value at any hour in this window, so there’s nothing to compare: ${reasons.map((r) => MISSING_TEXT[r!]).join("; ")}.`;
   }
   return null;
 }
@@ -163,7 +163,7 @@ async function Comparison({ eventData, stockData, stock }: { eventData: EventRes
   const bars = s.data.research.halfHourly.filter((b) => b.t >= from && b.t <= event.to).map((b) => ({ t: b.t, value: b.close }));
   const aligned = alignSeries(marks, bars, 1);
   if (aligned.length < 2) {
-    return card(subtitle, <Notice tone="info" title="Comparison unavailable" message="E and the stock's prices don't overlap in this week." />);
+    return card(subtitle, <Notice tone="info" title="Comparison unavailable" message="The event's expected value and the stock's prices never cover the same hours this week, so there's nothing to compare." />);
   }
   return card(
     subtitle,
@@ -259,7 +259,7 @@ export async function EventResearch({
 
   const rows = eventResearchRows({ marks: event.marks, research: s.data.research, fetchedAt: s.data.historyFetchedAt });
   if (!rowsOverlap(rows)) {
-    return notice("Research unavailable", "E and the stock's prices don't overlap while the event was trading.");
+    return notice("Research unavailable", "The event's expected value and the stock's prices never cover the same times, so there's nothing to compare.");
   }
   const { hourly, daily, asOf } = lastRows(rows);
   // The longer windows' rows, streamed to the panel once E over them is in.

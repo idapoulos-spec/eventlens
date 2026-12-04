@@ -74,7 +74,7 @@ export async function Research({
   }
   if (h.data.points.length === 0) {
     const when = end === null ? "in the last 90 days" : "in the 90 days before it closed";
-    return notice("Research unavailable", `Kalshi has no price history for this market ${when}.`);
+    return notice("Research unavailable", `Kalshi has no prices for this market ${when}, so there's nothing to compare.`);
   }
 
   const { market } = k.data;
@@ -86,7 +86,7 @@ export async function Research({
     fetchedAt: s.data.historyFetchedAt,
   });
   if (!rowsOverlap(rows)) {
-    return notice("Research unavailable", "The Kalshi and stock histories don't overlap while the market was trading.");
+    return notice("Research unavailable", "Kalshi and the stock have no prices at the same times, so there's nothing to compare.");
   }
   const { hourly, daily, asOf } = lastRows(rows);
   // The longer windows' rows, streamed to the panel once Kalshi's longer history is in.

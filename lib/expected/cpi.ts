@@ -61,8 +61,8 @@ export const cpiText = (bp: number) => `${(bp / 100).toFixed(1)}%`.replace("-", 
 
 /** Why an event is left out before any of its history is read, or null. */
 export function listedExclusion(event: string, strikes: number): string | null {
-  if (strikes < CPI_RULES.minStrikes) return `It has only ${strikes} ${strikes === 1 ? "strike" : "strikes"}, too few for an expected value.`;
-  if (CPI_SHUTDOWN.has(event)) return "It’s one of the 2025 shutdown’s months: BLS never published October’s CPI, and November’s was the next release.";
+  if (strikes < CPI_RULES.minStrikes) return `It has only ${strikes} ${strikes === 1 ? "strike" : "strikes"} (the levels Kalshi takes bets on), and an expected value needs at least ${CPI_RULES.minStrikes}.`;
+  if (CPI_SHUTDOWN.has(event)) return "The 2025 government shutdown disrupted this month’s report: October’s CPI was never published, and November’s was the next one out.";
   return null;
 }
 
@@ -72,7 +72,7 @@ export const coverageExclusion = (c: Coverage) =>
     ? null
     : c.hours === 0
       ? "It has no trading hours yet."
-      : `Only ${Math.floor((100 * c.valid) / c.hours)}% of its trading hours have an expected value, and at least ${CPI_RULES.minCoverage * 100}% is needed.`;
+      : `Only ${Math.floor((100 * c.valid) / c.hours)}% of its trading hours have an expected value. At least ${CPI_RULES.minCoverage * 100}% is needed for a fair comparison.`;
 
 /** The number an event settled on, from each strike's result: "0.3%"; null until every strike has settled. */
 export function reportedNumber(strikes: { value: number; result: string | null }[]): string | null {
