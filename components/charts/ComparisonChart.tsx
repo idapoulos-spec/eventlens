@@ -32,6 +32,9 @@ export interface KalshiLine {
   levelUnit: string;
   /** Levels can be negative (an expected rate change), so they're shown with a sign. */
   signed: boolean;
+  /** A level is shown times this, with `levelDigits` decimals: a CPI change kept in bp and shown in %. */
+  levelScale?: number;
+  levelDigits?: number;
 }
 
 const PROBABILITY_LINE: KalshiLine = {
@@ -82,7 +85,7 @@ export function ComparisonChart({ points, stockSymbol, currency, kalshi = PROBAB
   const probLabel = kalshi.label;
   const stockLabel = `${stockSymbol} return`;
   const level = (v: number, digits: number) =>
-    kalshi.signed ? formatSigned(v, digits, kalshi.levelSuffix) : `${v.toFixed(digits)}${kalshi.levelSuffix}`;
+    kalshi.signed ? formatSigned(v * (kalshi.levelScale ?? 1), kalshi.levelDigits ?? digits, kalshi.levelSuffix) : `${v.toFixed(digits)}${kalshi.levelSuffix}`;
 
   return (
     <div>

@@ -20,12 +20,15 @@ import { fail, ok, type Result } from "@/lib/result";
 import type { TimeRange } from "@/lib/store/runs";
 import { microsToDollars } from "@/lib/store/units";
 import { changeSince, chartPoints, currentExpected, eventPhase, lastValid, outcomeRows, weightPoints, type OutcomeBook } from "./analysis";
-import { expectedAt, hourlyMarks, Outcome, type ExpectedMark, type OutcomeCandle, type OutcomeHistory, type OutcomeState } from "./engine";
+import { coverageExclusion, coverageOf, CPI_TICK_BP, cpiText, listedExclusion, mapCpi, reportedNumber } from "./cpi";
+import { expectedAt, hourlyMarks, Outcome, type OutcomeCandle, type OutcomeHistory } from "./engine";
 import { gapsIn, liveOutcome, storedOutcome, withLive, type OutcomeMeta } from "./history";
+import { currentLadder, ladderAt, reportedChances, type LadderMark, type RungState } from "./ladder";
 import { mapEvent } from "./mapping";
+import { beforeRelease } from "./releases";
 import { supportedEvent, type ExpectedSeries } from "./series";
 import { readStoredHistory, readStoredOutcomes, type StoredHistory, type StoredOutcome } from "./store";
-import type { EventAnalysis, ExpectedNow } from "./types";
+import type { EventAnalysis, EventOutcome, ExpectedNow, LadderDetails } from "./types";
 
 // An event's analysis: its outcomes from Kalshi (or, once archived, the store or Kalshi's archive),
 // each outcome's hourly books for 97 days from the store first and the live API for the rest, and
@@ -102,6 +105,8 @@ export async function findEvent(ticker: string): Promise<Result<FoundEvent>> {
   const storedRows = stored ?? [];
   if (!live.ok && (live.error.code === "not_found" || storedRows.length === 0)) return live;
 
+  // A ladder's number comes out at a set time, so its markets never count past it.
+  const limited = (markets: RawMarket[]) => (series.ladder ? beforeRelease(markets) : markets);
   const event = live.ok ? live.data : null;
   const base = {
     ticker,
@@ -111,15 +116,15 @@ export async function findEvent(ticker: string): Promise<Result<FoundEvent>> {
     mutuallyExclusive: event?.mutually_exclusive ?? null,
     stored: storedRows,
   };
-  if (event?.markets?.length) return ok({ ...base, markets: event.markets, archived: false });
+  if (event?.markets?.length) return ok({ ...base, markets: limited(event.markets), archived: false });
 
   // Archived. A stored row last seen before it settled would show stale quotes, so only settled ones count.
   if (storedRows.length > 0 && storedRows.every((o) => marketPhase(o.status) === "settled")) {
-    return ok({ ...base, markets: storedRows.map((o) => o.raw), archived: true });
+    return ok({ ...base, markets: limited(storedRows.map((o) => o.raw)), archived: true });
   }
   const archived = await getArchivedMarkets(ticker);
   if (!archived.ok) return archived;
-  return ok({ ...base, markets: archived.data, archived: true });
+  return ok({ ...base, markets: limited(archived.data), archived: true });
 }
 
 /** The first outcome's close (ms), or null if none has one. */
@@ -283,12 +288,18 @@ async function loadHistories(found: FoundEvent, metas: OutcomeMeta[], range: Tim
   return { histories, provenance: { storedThrough, liveFrom, liveFailed }, error };
 }
 
+/** Each outcome's value: a Fed decision's in bp, or a ladder's strike. */
+const mappingOf = (found: FoundEvent) => (found.series.ladder ? mapCpi(found.markets) : mapEvent(found.markets, found.mutuallyExclusive));
+/** E at each mark: from exclusive outcomes (a Fed decision), or from a ladder. */
+const marksOf = (found: FoundEvent, outcomes: Outcome[], marks: number[]): LadderMark[] =>
+  found.series.ladder ? ladderAt(outcomes, marks, CPI_TICK_BP) : expectedAt(outcomes, marks);
+
 /**
  * A whole event's analysis, from its found outcomes. With `asOf` (a frozen link), everything ends
  * there, as for an event past its first close: E and its history at that time. Never rejects.
  */
 export async function loadEvent(found: FoundEvent, fetchedAt = Date.now(), asOf: number | null = null): Promise<EventAnalysis> {
-  const mapping = mapEvent(found.markets, found.mutuallyExclusive);
+  const mapping = mappingOf(found);
   const books: OutcomeBook[] = found.markets.map((m) => ({
     ticker: m.ticker,
     label: m.yes_sub_title || null,
@@ -305,7 +316,8 @@ export async function loadEvent(found: FoundEvent, fetchedAt = Date.now(), asOf:
   const to = windowEndSec(window.end ?? fetchedAt) * 1000;
   const from = to - RESEARCH_WINDOW_MS;
   const phase = eventPhase(books);
-  const decidedBook = books.find((b) => b.result === "yes");
+  // Every strike below the reported number settles YES, so a ladder's number isn't one outcome (ladderDecided).
+  const decidedBook = found.series.ladder ? undefined : books.find((b) => b.result === "yes");
   const base = {
     ticker: found.ticker,
     title: found.title,
@@ -327,6 +339,7 @@ export async function loadEvent(found: FoundEvent, fetchedAt = Date.now(), asOf:
     const none = { value: null, from: null, unavailable: "no_current" as const };
     return {
       ...base,
+      ladder: found.series.ladder ? { excluded: null, chances: null } : null,
       outcomes: outcomeRows(books, mapping, null, new Map(), null, phase === "open"),
       current: { t: fetchedAt, value: null, sumP: null, openSet: [], missing: "unmapped" },
       change1h: none,
@@ -349,21 +362,37 @@ export async function loadEvent(found: FoundEvent, fetchedAt = Date.now(), asOf:
   // A week before the marks, so each mark finds the latest candle within its 7-day lookback.
   const { histories, provenance, error } = await loadHistories(found, metas, { from: to - KALSHI_HISTORY_MS, to });
   const outcomes = histories.map((h) => new Outcome(h));
-  const marks = expectedAt(outcomes, hourlyMarks(from, to));
+  const marks = marksOf(found, outcomes, hourlyMarks(from, to));
 
   let current: ExpectedNow | null;
-  let states = new Map<string, OutcomeState>();
+  let states = new Map<string, RungState>();
   let mark = null;
   if (phase === "open" && window.end === null) {
-    ({ now: current, states } = currentExpected(outcomes, bookOf, fetchedAt));
+    ({ now: current, states } = found.series.ladder ? currentLadder(outcomes, bookOf, fetchedAt, CPI_TICK_BP) : currentExpected(outcomes, bookOf, fetchedAt));
   } else {
     mark = lastValid(marks);
     current = mark && { t: mark.t, value: mark.value, sumP: mark.sumP, openSet: mark.openSet, missing: null };
   }
   const live = phase === "open" && window.end === null;
   const rows = outcomeRows(books, mapping, current, states, mark, live);
+  if (found.series.ladder) {
+    const details = ladderDetails(found, rows, marks, current, to, error === null);
+    const common = { ...base, decided: ladderDecided(rows), ladder: details, outcomes: rows, weights: [], provenance, historyError: error };
+    const none = { value: null, from: null, unavailable: "no_current" as const };
+    // Left out of the study: the strikes' prices stay, and nothing rests on an expected value.
+    if (details.excluded !== null) return { ...common, current: null, change1h: none, change24h: none, marks: [], chart: [] };
+    return {
+      ...common,
+      current,
+      change1h: live ? changeSince(current, marks, HOUR_MS) : none,
+      change24h: live ? changeSince(current, marks, DAY_MS) : none,
+      marks,
+      chart: chartPoints(marks),
+    };
+  }
   return {
     ...base,
+    ladder: null,
     outcomes: rows,
     current,
     change1h: live ? changeSince(current, marks, HOUR_MS) : { value: null, from: null, unavailable: "no_current" },
@@ -379,9 +408,28 @@ export async function loadEvent(found: FoundEvent, fetchedAt = Date.now(), asOf:
   };
 }
 
+/** Whether a ladder event is left out, and the chance of each number it could report at `current`. */
+function ladderDetails(found: FoundEvent, rows: EventOutcome[], marks: LadderMark[], current: ExpectedNow | null, to: number, loaded: boolean): LadderDetails {
+  const listed = listedExclusion(found.ticker, found.markets.length);
+  const opened = firstOpenOf(found.markets) ?? -Infinity;
+  // Without its history there's no telling how much of it has a value: the history's own error says so.
+  const excluded = listed ?? (loaded ? coverageExclusion(coverageOf(marks, opened, to)) : null);
+  const open = rows.filter((o) => current?.value != null && current.openSet.includes(o.ticker) && o.p !== null && o.value !== null);
+  return {
+    excluded,
+    chances: open.length > 0 ? reportedChances(open.map((o) => o.value!), open.map((o) => o.p!), cpiText) : null,
+  };
+}
+
+/** What a settled ladder reported, in the shape of a decided outcome. */
+function ladderDecided(rows: EventOutcome[]): EventAnalysis["decided"] {
+  const label = reportedNumber(rows.flatMap((o) => (o.value === null ? [] : [{ value: o.value, result: o.result }])));
+  return label === null ? null : { ticker: rows[0].ticker, label };
+}
+
 /** E for Research's longer windows: every top of the hour from where they start to the window's end. */
 export interface LongMarks {
-  marks: ExpectedMark[];
+  marks: LadderMark[];
   /** The longer windows start here (ms): the first outcome's open, or LONG_HISTORY_MS before the end. */
   start: number;
   provenance: Provenance;
@@ -393,11 +441,12 @@ export interface LongMarks {
  * can't be mapped; a failure when the history can't be loaded in LONG_DEADLINE_MS. Never rejects.
  */
 export async function loadEventLong(found: FoundEvent, fetchedAt = Date.now(), asOf: number | null = null): Promise<Result<LongMarks | null>> {
-  const mapping = mapEvent(found.markets, found.mutuallyExclusive);
+  const mapping = mappingOf(found);
   const window = eventWindow(found, fetchedAt, asOf);
   const to = windowEndSec(window.end ?? fetchedAt) * 1000;
   const start = longHistoryStart(window.start, to);
-  if (mapping.outcomes.length === 0 || start >= to - RESEARCH_WINDOW_MS) return ok(null);
+  const leftOut = found.series.ladder && listedExclusion(found.ticker, found.markets.length) !== null;
+  if (mapping.outcomes.length === 0 || leftOut || start >= to - RESEARCH_WINDOW_MS) return ok(null);
   const byTicker = new Map(found.markets.map((m) => [m.ticker, m]));
   const metas: OutcomeMeta[] = mapping.outcomes.map((o) => ({
     ticker: o.ticker,
@@ -411,7 +460,7 @@ export async function loadEventLong(found: FoundEvent, fetchedAt = Date.now(), a
     const { histories, provenance, error } = await loadHistories(found, metas, { from, to });
     if (error !== null) return fail("unavailable", error);
     const outcomes = histories.map((h) => new Outcome(h));
-    const marks = expectedAt(outcomes, hourlyMarks(start, to));
+    const marks = marksOf(found, outcomes, hourlyMarks(start, to));
     return ok({ marks, start, provenance });
   };
   return withDeadline(load(), LONG_DEADLINE_MS, () => fail("timeout", "Kalshi's longer history didn't load in time."));

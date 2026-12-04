@@ -49,7 +49,7 @@ function checkStock(text: string): Validated {
 function checkKalshi(text: string): Validated {
   const ticker = validateKalshiTicker(text);
   if (!text.trim() || (ticker.ok && !isKalshiSearchText(text))) return ticker;
-  return { ok: false, message: "Pick a market from the list, or paste a Kalshi market or Fed decision event ticker." };
+  return { ok: false, message: "Pick a market from the list, or paste a Kalshi market ticker, or a Fed decision or monthly CPI event ticker." };
 }
 
 /** On touch screens, close the on-screen keyboard so the results have the screen. */

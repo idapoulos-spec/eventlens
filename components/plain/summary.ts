@@ -21,6 +21,8 @@ import {
 } from "@/lib/analytics/evidence";
 import { fragileReasons, type Fragility, type LeaveOneOut } from "@/lib/analytics/fragility";
 import type { PanelResults } from "@/lib/analytics/panel";
+import { supportedEvent } from "@/lib/expected/series";
+import { settingsOf } from "@/lib/expected/variable";
 import { formatSigned } from "@/lib/format";
 import type { Provenance } from "@/lib/history/types";
 import { isLongWindow, type WindowChoice } from "@/lib/history/window";
@@ -213,8 +215,8 @@ function words(resolution: Resolution) {
 type Mover = ReturnType<typeof mover>;
 
 /** Who moves on the Kalshi side: its name as a subject, and as an owner. */
-function mover(kind: KalshiVariable["kind"]) {
-  return kind === "probability" ? { name: "Kalshi", owner: "Kalshi’s" } : { name: "the expected rate change", owner: "the expected rate change’s" };
+function mover(kind: KalshiVariable["kind"], expected: string) {
+  return kind === "probability" ? { name: "Kalshi", owner: "Kalshi’s" } : { name: expected, owner: `${expected}’s` };
 }
 
 /** What rose: "the chance of “Fed maintains rate”", or "the expected rate change". */
@@ -391,7 +393,7 @@ export interface BottomLineInput {
 
 export function bottomLine(i: BottomLineInput): BottomLine {
   const w = words(i.resolution);
-  const who = mover(i.variable.kind);
+  const who = mover(i.variable.kind, lowerFirst(i.variable.text.value));
   const primary = i.results.market?.primary ?? null;
   const rating = evidenceRating({
     primary,
@@ -402,6 +404,7 @@ export function bottomLine(i: BottomLineInput): BottomLine {
   });
   const derived: string[] = [];
   const why = whyTitle(rating.level);
+  const caution = settingsOf(i.variable)?.caution;
   return {
     question: `Did ${i.stock} move with ${subjectOf(i.variable)}?`,
     verdict: (rating.smallLink && SMALL_LINK_VERDICT[rating.level]) || VERDICT[rating.level],
@@ -418,7 +421,7 @@ export function bottomLine(i: BottomLineInput): BottomLine {
       { id: "trust", title: "How much to trust it", items: trustItems(i, rating, primary, w, who, derived) },
       { id: "size", title: "How big is it?", items: sizeItems(i, primary, w, derived) },
       { id: "lead", title: `Does ${who.name} move first?`, items: [leadText(i.results.view.lags, i.results.shown, i.stock, w, who, derived)] },
-      { id: "limits", title: "What this can’t tell you", items: [ANALYSIS_LIMITS] },
+      { id: "limits", title: "What this can’t tell you", items: [ANALYSIS_LIMITS, ...(caution ? [caution] : [])] },
     ],
     gauge: gaugeOf(primary, rating.level, false, togetherText(i.stock, subjectOf(i.variable)), derived),
     ...(i.signalTested === false ? { signal: null, mutedSignal: MUTED_SIGNAL } : { signal: bottomLineSignal(i, rating.level, derived) }),
@@ -526,7 +529,7 @@ function evidenceItems(i: BottomLineInput, rating: EvidenceRating, primary: Test
 }
 
 /** What a size is quoted per: a 10 pp rise for a market, 25 bp for an event in bp, 1 of its unit otherwise. */
-const sizeScale = (variable: KalshiVariable) => (variable.kind === "probability" ? 10 : variable.unit === "bp" ? 25 : 1);
+const sizeScale = (variable: KalshiVariable) => settingsOf(variable)?.size.scale ?? (variable.kind === "probability" ? 10 : variable.unit === "bp" ? 25 : 1);
 
 /** The size points the other way from the main test. */
 const againstMainTest = (coef: number, primary: TestResult | null) => {
@@ -542,7 +545,7 @@ function bigTile(i: BottomLineInput, primary: TestResult | null, derived: string
   const { variable, stock } = i;
   const scale = sizeScale(variable);
   const fmt = (v: number) => formatSigned(v * scale, 2, "%");
-  const per = variable.kind === "probability" ? "10-point rise in the chance" : variable.unit === "bp" ? "25 bp rise" : `1 ${variable.unit} rise`;
+  const per = settingsOf(variable)?.size.per ?? (variable.kind === "probability" ? "10-point rise in the chance" : variable.unit === "bp" ? "25 bp rise" : `1 ${variable.unit} rise`);
   const ci = fit.test.ci;
   derived.push(fmt(fit.coef), String(scale));
   if (ci) derived.push(fmt(ci[0]), fmt(ci[1]));
@@ -556,8 +559,10 @@ function sizeItems(i: BottomLineInput, primary: TestResult | null, w: Words, der
   if (!fit) return [i.results.market ? "There’s too little data to put a size on it." : "There’s no size to give without a benchmark."];
   const { variable, stock, benchmark } = i;
   const scale = sizeScale(variable);
-  const step =
-    variable.kind === "probability"
+  const own = settingsOf(variable)?.size.step.replace("{subject}", subjectOf(variable));
+  const step = own
+    ? `Take ${own}.`
+    : variable.kind === "probability"
       ? `Take a 10-percentage-point rise in ${subjectOf(variable)}, say from 40% to 50%.`
       : variable.unit === "bp"
         ? `Take a 25-basis-point rise in ${subjectOf(variable)}, the size of one usual Fed move.`
@@ -802,12 +807,13 @@ export function scanBottomLine({ stock, choice, resolution, candidates, snap }: 
 }
 
 /** What rose for a scan's candidate: "the expected rate change", or "the chance of “Fed maintains rate”". */
-const leadSubject = (c: ScanCandidate) => (c.kind === "event" ? "the expected rate change" : `the chance of “${c.label ?? c.title}”`);
+const leadSubject = (c: ScanCandidate) => (c.kind === "event" ? expectedOf(c) : `the chance of “${c.label ?? c.title}”`);
+const expectedOf = (c: ScanCandidate) => supportedEvent(c.event)?.label ?? "the expected rate change";
 
 /** The lead in words (shown with its badge) and its reasons (folded away). */
 function scanLeadParts(stock: string, c: ScanCandidate, state: Done, rating: ScanLeadRating, bh: number, w: Words, tested: number, final: boolean, derived: string[]): { text: string; reasons: string[] } {
   const primary = state.test.primary!;
-  const who = mover(c.kind === "event" ? "expected" : "probability");
+  const who = mover(c.kind === "event" ? "expected" : "probability", expectedOf(c));
   const subject = leadSubject(c);
   const name = `“${c.title}” (${c.ticker})`;
   const numbers = `r = ${fmtR(primary.estimate)}${primary.ci ? ` (95% range ${formatCi(primary.ci, fmtR)})` : ""}`;

@@ -2,10 +2,18 @@
 // stops trading minutes before the release, but it has closed other economic events hours after
 // theirs. All 67 KXCPI events listed by 2026-12-04 closed before 8:30 AM. Pure.
 
+import type { RawMarket } from "@/lib/kalshi/types";
 import { timeZoneOffsetMs } from "@/lib/market-data/session";
 
 const NEW_YORK = "America/New_York";
 const MINUTE_MS = 60_000;
+
+/** The markets, each closing no later than the release: what the page, Research, and scans read. */
+export const beforeRelease = (markets: RawMarket[]): RawMarket[] =>
+  markets.map((m) => {
+    const close = m.close_time ? Date.parse(m.close_time) : NaN;
+    return Number.isFinite(close) ? { ...m, close_time: new Date(closeBeforeRelease(m.event_ticker, close)).toISOString() } : m;
+  });
 
 /** BLS's CPI release dates (bls.gov/schedule/news_release/cpi.htm, read 2026-12-02), by event. Add each year's when BLS publishes them. */
 const CPI_RELEASE_DATES: Record<string, string> = {

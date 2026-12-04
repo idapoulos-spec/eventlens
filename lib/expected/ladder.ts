@@ -7,7 +7,8 @@
 // The top strike's gap is one tick. A result past either end counts as that end, so E understates
 // extreme outcomes. Each market's chance comes from engine.ts, quote rules and all. Pure.
 
-import { Outcome, type ExpectedMark, type ExpectedMissing, type OutcomeState } from "./engine";
+import { estimate, Outcome, type ExpectedMark, type ExpectedMissing, type OutcomeState } from "./engine";
+import { nonIncreasing } from "./isotonic";
 import type { EventMapping, MappedOutcome, OutcomeContract, UnmappedOutcome, UnmappedReason } from "./mapping";
 
 // ---- Reading the strikes ----
@@ -141,4 +142,38 @@ export function ladderAt(outcomes: Outcome[], marks: number[], tick: number, rep
     if (open.length === 0) return none(t, "not_open");
     return { t, ...combineLadder(open, open.map((o) => nearCertain(o, t, o.at(t))), tick, t, repair) };
   });
+}
+
+// ---- An event, as the page shows it ----
+
+/** The strikes' live books, in dollars. */
+type Books = Map<string, { bid: number | null; ask: number | null }>;
+
+/** E from the live books at `t`, by the same rules as at the marks (analysis.ts's currentExpected, for a ladder). */
+export function currentLadder(outcomes: Outcome[], books: Books, t: number, tick: number): { now: Omit<LadderMark, "p">; states: Map<string, RungState> } {
+  const states = new Map<string, RungState>();
+  const none = (missing: LadderMissing) => ({ now: { t, value: null, sumP: null, openSet: [], missing }, states });
+  if (t >= Math.min(...outcomes.map((o) => o.history.closeTime))) return none("after_close");
+  const open = openRungs(outcomes, t);
+  if (open.length === 0) return none("not_open");
+  for (const o of open) {
+    const book = books.get(o.history.ticker);
+    const e = estimate(book?.bid ?? null, book?.ask ?? null);
+    states.set(o.history.ticker, e.p !== null ? { p: e.p, rule: e.rule } : nearCertain(o, t, o.silent(o.lastUsableAt(t))));
+  }
+  const { value, sumP, openSet, missing } = combineLadder(open, open.map((o) => states.get(o.history.ticker)!), tick, t);
+  return { now: { t, value, sumP, openSet, missing }, states };
+}
+
+/**
+ * The chance of each reported number, lowest first: the drop in the chances from one strike to the
+ * next. A number at or below the lowest strike, or above the highest, is one entry at that end.
+ * Neighbors out of order by a few cents are averaged first, so no chance is negative.
+ */
+export function reportedChances(strikes: number[], p: number[], text: (strike: number) => string): { label: string; p: number }[] {
+  const above = nonIncreasing(p);
+  return [1, ...above].map((chance, i) => ({
+    label: i === 0 ? `${text(strikes[0])} or less` : i === strikes.length ? `Above ${text(strikes[i - 1])}` : text(strikes[i]),
+    p: chance - (above[i] ?? 0),
+  }));
 }

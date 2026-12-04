@@ -46,6 +46,7 @@ async function eventKalshi(ticker: string, long: boolean, asOf: number | null): 
   if (event.problem !== null || event.outcomes.some((o) => o.unmapped !== null)) {
     return fail("unmapped", "Its outcomes can't all be given values, so it has no expected value.");
   }
+  if (event.ladder?.excluded != null) return fail("left_out", event.ladder.excluded);
   if (!event.marks.some((m) => m.value !== null)) return fail("no_expected", "Its expected value is missing at every hour in the window.");
   if (!longMarks.ok) return fail(longMarks.error.code, "Its longer history couldn't be loaded.");
   return ok({

@@ -3,11 +3,12 @@
 
 import type { Provenance, ResearchWindow } from "@/lib/history/types";
 import type { MarketPhase } from "@/lib/kalshi/status";
-import type { ExpectedMark, ExpectedMissing, OutcomeMissing, Rule } from "./engine";
+import type { OutcomeMissing, Rule } from "./engine";
+import type { LadderMark, LadderMissing } from "./ladder";
 import type { EventProblem, MappedBy, UnmappedReason } from "./mapping";
 
 /** How an outcome's current probability was found, or why it has none. */
-export type CurrentRule = Rule | "4_zero" | OutcomeMissing | "not_open";
+export type CurrentRule = Rule | "4_zero" | "4_one" | OutcomeMissing | "not_open";
 
 export interface EventOutcome {
   ticker: string;
@@ -39,7 +40,7 @@ export interface ExpectedNow {
   value: number | null;
   sumP: number | null;
   openSet: string[];
-  missing: ExpectedMissing | "unmapped" | null;
+  missing: LadderMissing | "unmapped" | null;
 }
 
 /** ΔE against the hourly mark at or before a lookback, or why there's none. */
@@ -65,6 +66,14 @@ export interface WeightPoint {
   weights: number[] | null;
 }
 
+/** A ladder event's extras (monthly CPI): why it's left out of the study, if it is, and the chance of each reported number. */
+export interface LadderDetails {
+  /** Why it's left out: no stock comparison, Research, or scan (docs/prereg/kxcpi-rules.md). Null if it's included. */
+  excluded: string | null;
+  /** The chance of each reported number at `current`, lowest first; null without an expected value. */
+  chances: { label: string; p: number }[] | null;
+}
+
 export interface EventAnalysis {
   ticker: string;
   title: string;
@@ -72,6 +81,8 @@ export interface EventAnalysis {
   /** The series' unit and what E is, e.g. "bp" and "the expected rate change". */
   unit: string;
   label: string;
+  /** Set for a ladder series (series.ts): its values are in `unit`, and shown as a percentage. */
+  ladder: LadderDetails | null;
   /** Kalshi's flag; null if unknown (a stored event read without Kalshi). */
   mutuallyExclusive: boolean | null;
   /** Why no outcome mapping exists for the whole event, if so. */
@@ -89,7 +100,7 @@ export interface EventAnalysis {
   change1h: ExpectedChange;
   change24h: ExpectedChange;
   /** E at every top of the hour in the window, oldest first (used on the server: Research). */
-  marks: ExpectedMark[];
+  marks: LadderMark[];
   /** E for the history chart: marks where it changed, and the last one. */
   chart: ChartPoint[];
   /** Weights for the outcome-probability chart, likewise. */

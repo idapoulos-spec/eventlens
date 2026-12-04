@@ -2,7 +2,8 @@
 // row, and the charts' points. Pure, so it's tested without a network or a database.
 
 import { marketPhase, type MarketPhase } from "@/lib/kalshi/status";
-import { combine, estimate, type ExpectedMark, Outcome, type OutcomeState } from "./engine";
+import { combine, estimate, Outcome, type OutcomeState } from "./engine";
+import type { LadderMark, RungState } from "./ladder";
 import type { EventMapping } from "./mapping";
 import type { ChartPoint, CurrentRule, EventOutcome, ExpectedChange, ExpectedNow, WeightPoint } from "./types";
 
@@ -49,7 +50,7 @@ export function currentExpected(
 }
 
 /** ΔE from the hourly mark at or before `t − lookback` to `current`; only across the same open outcomes. */
-export function changeSince(current: ExpectedNow | null, marks: ExpectedMark[], lookbackMs: number): ExpectedChange {
+export function changeSince(current: ExpectedNow | null, marks: LadderMark[], lookbackMs: number): ExpectedChange {
   if (current?.value == null) return { value: null, from: null, unavailable: "no_current" };
   const from = Math.floor((current.t - lookbackMs) / HOUR_MS) * HOUR_MS;
   const ref = marks.find((m) => m.t === from);
@@ -59,14 +60,14 @@ export function changeSince(current: ExpectedNow | null, marks: ExpectedMark[], 
 }
 
 /** The marks where a series changes, and the last mark of each run, so steps and gaps draw as they are. */
-function runs<T>(marks: ExpectedMark[], key: (m: ExpectedMark) => string, point: (m: ExpectedMark) => T): T[] {
+function runs<T>(marks: LadderMark[], key: (m: LadderMark) => string, point: (m: LadderMark) => T): T[] {
   const keys = marks.map(key);
   return marks.filter((_, i) => i === 0 || i === marks.length - 1 || keys[i] !== keys[i - 1] || keys[i] !== keys[i + 1]).map(point);
 }
 
 /** E for its chart, to 0.001 (finer than the chart shows): only marks where that changes, and each run's last. */
-export function chartPoints(marks: ExpectedMark[]): ChartPoint[] {
-  const value = (m: ExpectedMark) => (m.value === null ? null : Number(m.value.toFixed(3)));
+export function chartPoints(marks: LadderMark[]): ChartPoint[] {
+  const value = (m: LadderMark) => (m.value === null ? null : Number(m.value.toFixed(3)));
   return runs(
     marks,
     (m) => String(value(m)),
@@ -75,8 +76,8 @@ export function chartPoints(marks: ExpectedMark[]): ChartPoint[] {
 }
 
 /** Each of `tickers`' share of Σp to 0.01%, for the outcome-probability chart; likewise only where it changes. */
-export function weightPoints(marks: ExpectedMark[], tickers: string[]): WeightPoint[] {
-  const weightsOf = (m: ExpectedMark): number[] | null => {
+export function weightPoints(marks: LadderMark[], tickers: string[]): WeightPoint[] {
+  const weightsOf = (m: LadderMark): number[] | null => {
     if (m.value === null || m.p === null || m.sumP === null) return null;
     return tickers.map((ticker) => {
       const i = m.openSet.indexOf(ticker);
@@ -106,8 +107,8 @@ export function outcomeRows(
   books: OutcomeBook[],
   mapping: EventMapping,
   current: ExpectedNow | null,
-  states: Map<string, OutcomeState>,
-  mark: ExpectedMark | null,
+  states: Map<string, RungState>,
+  mark: LadderMark | null,
   live: boolean,
 ): EventOutcome[] {
   const mapped = new Map(mapping.outcomes.map((o) => [o.ticker, o]));
@@ -148,7 +149,7 @@ export function outcomeRows(
 }
 
 /** The last mark with a value, for an event that has closed: E just before the close. */
-export function lastValid(marks: ExpectedMark[]): ExpectedMark | null {
+export function lastValid(marks: LadderMark[]): LadderMark | null {
   for (let i = marks.length - 1; i >= 0; i--) if (marks[i].value !== null) return marks[i];
   return null;
 }

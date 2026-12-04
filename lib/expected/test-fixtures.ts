@@ -47,6 +47,8 @@ export interface FakeEvent {
   archive?: RawMarket[];
   /** Candle end times every outcome has a candle at (its fixed book). */
   candleTimes: number[];
+  /** Another event's closing books (bid, ask) by ticker and time; the Fed decision's by default. */
+  book?: (ticker: string, t: number) => [bid: number, ask: number];
 }
 
 /** One request in a readable form: host, path, and the parameters that tell requests apart. */
@@ -67,13 +69,15 @@ export function stubUpstreams(fake: FakeEvent): string[] {
     const q = url.searchParams;
     const inRange = (t: number) => t / 1000 >= Number(q.get("start_ts")) && t / 1000 <= Number(q.get("end_ts"));
     const candles = (ticker: string, live: boolean) => {
-      const [, , , bid, ask] = bookOf(ticker);
-      return fake.candleTimes.filter(inRange).map((t) => ({
-        end_period_ts: t / 1000,
-        yes_bid: live ? { close_dollars: bid.toFixed(4) } : { close: bid.toFixed(4) },
-        yes_ask: live ? { close_dollars: ask.toFixed(4) } : { close: ask.toFixed(4) },
-        price: {},
-      }));
+      return fake.candleTimes.filter(inRange).map((t) => {
+        const [bid, ask] = fake.book?.(ticker, t) ?? (bookOf(ticker).slice(3) as [number, number]);
+        return {
+          end_period_ts: t / 1000,
+          yes_bid: live ? { close_dollars: bid.toFixed(4) } : { close: bid.toFixed(4) },
+          yes_ask: live ? { close_dollars: ask.toFixed(4) } : { close: ask.toFixed(4) },
+          price: {},
+        };
+      });
     };
 
     if (path === `/events/${fake.ticker}`) {
@@ -98,4 +102,41 @@ export function stubUpstreams(fake: FakeEvent): string[] {
     return Response.json({}, { status: 404 });
   });
   return requests;
+}
+
+// ---- A monthly CPI event: a ladder of strikes ----
+
+/** Each strike (%), and the chance of CPI above it, held in every candle. */
+export const CPI_STRIKES: [strike: number, p: number][] = [
+  [0, 0.98],
+  [0.1, 0.9],
+  [0.2, 0.7],
+  [0.3, 0.3],
+  [0.4, 0.08],
+  [0.5, 0.02],
+];
+
+/** The event's markets as Kalshi words them. `reported` (%) settles each strike. */
+export function cpiMarkets(event: string, { status, open, close, reported, strikes = CPI_STRIKES }: { status: string; open: number; close: number; reported?: number; strikes?: [number, number][] }): RawMarket[] {
+  return strikes.map(([strike, p]) => ({
+    ticker: `${event}-T${strike.toFixed(1)}`,
+    event_ticker: event,
+    status,
+    yes_sub_title: `Above ${strike.toFixed(1)}%`,
+    title: `Will CPI rise more than ${strike.toFixed(1)}% in September 2026?`,
+    rules_primary: `If the Consumer Price Index (CPI) increases by more than ${strike.toFixed(1)}% in September 2026, then the market resolves to Yes.`,
+    strike_type: "greater",
+    floor_strike: strike,
+    open_time: new Date(open).toISOString(),
+    close_time: new Date(close).toISOString(),
+    yes_bid_dollars: (p - 0.01).toFixed(4),
+    yes_ask_dollars: (p + 0.01).toFixed(4),
+    result: reported === undefined ? "" : strike < reported - 1e-9 ? "yes" : "no",
+  })) as RawMarket[];
+}
+
+/** Each strike's candles: 1¢ either side of its chance. */
+export function cpiBook(ticker: string): [number, number] {
+  const p = CPI_STRIKES.find(([s]) => ticker.endsWith(`-T${s.toFixed(1)}`))![1];
+  return [p - 0.01, p + 0.01];
 }

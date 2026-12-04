@@ -38,6 +38,7 @@ import { signalJob, type PanelJob, type PanelMessage } from "@/lib/analytics/pan
 import type { LongRows } from "@/lib/history/rows";
 import { fromNewYorkInput, newYorkInput, WINDOW_LABEL, WINDOWS, windowPlan, type ResearchView, type WindowChoice, type WindowPlan } from "@/lib/history/window";
 import { isFedDecision } from "@/lib/expected/series";
+import { openingResolution } from "@/lib/expected/variable";
 import { DEFAULT_BENCHMARK } from "@/lib/market-data/benchmark-series";
 import { formatDate, formatDateTime, formatShortDate, formatSigned, formatTime } from "@/lib/format";
 import type { BenchmarkSeries } from "@/lib/market-data/types";
@@ -211,7 +212,7 @@ export function ResearchPanel({
   // 90 days by default: with 30 days of hourly data the power tests (correlation-test.test.ts)
   // miss a correlation of about 0.4 roughly half the time.
   const [choice, setChoice] = useState<WindowChoice>(initialView?.window ?? 90);
-  const [chosenResolution, setResolution] = useState<Resolution>(initialView?.resolution ?? "hourly");
+  const [chosenResolution, setResolution] = useState<Resolution>(initialView?.resolution ?? openingResolution(variable));
   const [thresholds, setThresholds] = useState<Record<Resolution, number>>(() => linkedThresholds(variable, initialView));
   // Market-adjusted by default, since the primary test always is; raw when adjustment isn't possible.
   const [chosenReturns, setReturns] = useState<Returns>(initialView?.returns === "raw" ? "raw" : "adjusted");
@@ -321,7 +322,7 @@ export function ResearchPanel({
   // Every setting in the URL (defaults left out), so the address and Copy link reproduce this view.
   const linkView: ResearchView = {
     window: choice === 90 ? null : choice,
-    resolution: chosenResolution === "hourly" ? null : chosenResolution,
+    resolution: chosenResolution === openingResolution(variable) ? null : chosenResolution,
     returns: chosenReturns === "raw" ? "raw" : null,
     benchmark: benchmark.active.symbol === DEFAULT_BENCHMARK.symbol ? null : benchmark.active.symbol,
     jump: threshold === variable.defaultThreshold[resolution] ? null : threshold,
@@ -660,7 +661,7 @@ export function primaryHeadline(primary: TestResult | null): string | null {
 
 /** The jump sizes the panel opens with: the link's at the resolution it opens at, if it's one the variable offers. */
 function linkedThresholds(variable: KalshiVariable, view: ResearchView | undefined): Record<Resolution, number> {
-  const resolution: Resolution = view?.window === 7 ? "hourly" : (view?.resolution ?? "hourly");
+  const resolution: Resolution = view?.window === 7 ? "hourly" : (view?.resolution ?? openingResolution(variable));
   const jump = view?.jump ?? null;
   return jump !== null && variable.thresholds.includes(jump) ? { ...variable.defaultThreshold, [resolution]: jump } : variable.defaultThreshold;
 }

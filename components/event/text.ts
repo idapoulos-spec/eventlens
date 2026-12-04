@@ -7,11 +7,16 @@ import { formatSigned } from "@/lib/format";
 /** E in its unit with a sign, e.g. "−12.3 bp". */
 export const formatExpected = (value: number | null, unit: string, digits = 1) => formatSigned(value, digits, ` ${unit}`);
 
+/** A level of E: "−12.3 bp" for a Fed decision; "+0.27%" for a ladder, whose numbers are kept in hundredths of a point. */
+export const formatLevel = ({ unit, ladder }: Pick<EventAnalysis, "unit" | "ladder">, value: number | null, digits = 1) =>
+  ladder ? formatSigned(value === null ? null : value / 100, 2, "%") : formatExpected(value, unit, digits);
+
 export const MISSING_TEXT: Record<NonNullable<ExpectedNow["missing"]>, string> = {
   after_close: "the first outcome has closed",
   not_open: "no outcome was open",
   sum_out_of_range: "the open outcomes’ probabilities summed outside 0.80–1.20",
   coverage: "the collected history has a gap there",
+  out_of_order: "a higher strike’s chance was more than 5¢ above the one below it",
   stale_quote: "an outcome had no usable quote for 7 days and was last above 5¢",
   history_incomplete: "an outcome had no usable quote in the loaded history, and what came before it wasn’t loaded",
   unmapped: "not every outcome could be given a value",
@@ -22,6 +27,7 @@ export const RULE_TEXT: Record<CurrentRule, string> = {
   2: "half the ask (no bid)",
   3: "halfway from bid to $1 (no ask)",
   "4_zero": "no quote: counts as 0",
+  "4_one": "no quote: counts as 1",
   stale_quote: "no quote for 7 days, last above 5¢",
   history_incomplete: "no quote in the loaded history",
   coverage: "gap in the history",
@@ -29,7 +35,18 @@ export const RULE_TEXT: Record<CurrentRule, string> = {
 };
 
 /** The definition and rules behind E, for captions. */
-export function definitionText({ unit, label }: Pick<EventAnalysis, "unit" | "label">): string {
+export function definitionText({ unit, label, ladder }: Pick<EventAnalysis, "unit" | "label" | "ladder">): string {
+  if (ladder) {
+    return (
+      `E, ${label}, is the lowest strike plus, for each strike, the 0.1 points to the next one times the chance of being above it. ` +
+      "A result past either end of the strikes counts as that end, so E understates extreme outcomes. Each chance is the " +
+      "bid/ask midpoint of the hour’s closing book, half the ask without a bid, or halfway from the bid to $1 without an ask; a " +
+      "strike without a usable quote in the last 7 days counts as 0 if it was last at most 5¢, or as 1 if it was last at least 95¢. " +
+      "E is missing, never carried over, when a higher strike’s chance is more than 5¢ above the one below it, when a quote is " +
+      "stale, when the collected history has a gap, and from the first close or the 8:30 AM release on. Changes are in basis " +
+      "points: 1 bp is 0.01 percentage points."
+    );
+  }
   return (
     `E, ${label}, is Σ pᵢ·vᵢ / Σ pᵢ over the outcomes open at the time: each outcome’s value v in ${unit} (a cut is negative; ` +
     `“more than X” counts as the next 25 ${unit} step), weighted by its probability p. p is the bid/ask midpoint of the hour’s ` +

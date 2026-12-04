@@ -11,6 +11,11 @@ export interface ExpectedSeries {
   unit: string;
   /** What the expected value is, in a sentence: "the expected rate change". */
   label: string;
+  /**
+   * The markets are a ladder ("above 0.2%") rather than exclusive outcomes, so ladder.ts values them.
+   * Its numbers are kept in `unit` (hundredths of a point) and shown as a percentage.
+   */
+  ladder?: true;
 }
 
 /**
@@ -25,7 +30,16 @@ export const FED_DECISION: ExpectedSeries = {
   label: "the expected rate change",
 };
 
-const SERIES: ExpectedSeries[] = [FED_DECISION];
+/** Monthly CPI: one event per month's report, e.g. KXCPI-26NOV, or a legacy CPI-24OCT. Markets add a strike (…-T0.3). */
+export const CPI_MONTHLY: ExpectedSeries = {
+  series: "KXCPI",
+  events: /^(KX)?CPI-\d{2}[A-Z]{3}$/,
+  unit: "bp",
+  label: "the expected monthly CPI change",
+  ladder: true,
+};
+
+const SERIES: ExpectedSeries[] = [FED_DECISION, CPI_MONTHLY];
 
 /**
  * A Fed decision event or one of its markets, legacy tickers included. The experimental signal has
