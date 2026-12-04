@@ -1342,7 +1342,7 @@ function RollingCard({
       <Caption
         lead={
           enough
-            ? `How the correlation moved over time: from ${fmtR(Math.min(...rs))} to ${fmtR(Math.max(...rs))} (latest ${fmtR(latest)}).`
+            ? `How the correlation moved over time: it ranged between ${fmtR(Math.min(...rs))} and ${fmtR(Math.max(...rs))} (${latest === null ? "no latest value: one series didn't move in that window" : `latest ${fmtR(latest)}`}).`
             : "Shows how the correlation moved over time."
         }
         caveats={
