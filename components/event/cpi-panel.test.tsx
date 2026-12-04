@@ -57,6 +57,13 @@ describe("a CPI event's panel", () => {
     expect(fed).not.toContain("strikes");
   });
 
+  it("says changes are more reliable than the level, and that their direction is less certain", () => {
+    const t = text(event());
+    expect(t).toContain("Changes in E are more reliable than its level");
+    expect(t).toContain("a day’s change is a median 0.012 points off, and the level 0.033");
+    expect(t).toContain("Their direction is less certain.");
+  });
+
   it("says why an event is left out, and still lists its prices", () => {
     const t = text(event({ ladder: { excluded: "It has only 4 strikes, too few for an expected value.", chances: null }, current: null }));
     expect(t).toContain("Left out of the study");

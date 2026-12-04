@@ -61,9 +61,23 @@ The second condition alone was nearly a tie. The third wasn't close: 18% of hour
 
 **Coverage.** Dropping keeps 71% of all trading hours, and either repair would keep 80%. Under the 50% rule, dropping includes 42 of the 54 finished events that have enough strikes and aren't shutdown months. Either repair would have included 47. The 12 left out are CPI-23FEB, CPI-23MAY, CPI-23JUN, CPI-23JUL, CPI-23AUG, CPI-23SEP, CPI-23OCT, CPI-23NOV, CPI-24JAN, CPI-24FEB, CPI-24OCT and KXCPI-26JUL.
 
-**The exact-value markets.** In normal hours, the ladder's expected value is a median 0.033 points from KXECONSTATCPI's, over 11 events. That's more than the 0.01 hourly jump, so a level is less certain than a change. KXECONSTATCPI's own chances add up to a median 1.04 rather than 1, so it isn't an exact reference either.
+**The exact-value markets.** In normal hours, the ladder's expected value is a median 0.033 points from KXECONSTATCPI's, over 11 events. That's more than the 0.01 hourly jump. KXECONSTATCPI's own chances add up to a median 1.04 rather than 1, so it isn't an exact reference either.
 
 **The last hour, against the reported number.** The ladder averaged 0.006 points too high over 52 events, and KXECONSTATCPI 0.026 too low over 7. A number past either end of the ladder counts as that end. This check was added after the first run.
+
+**Changes against the level (added on 2026-12-04, after the results).** This asks whether the ladder's *changes* agree with KXECONSTATCPI better than its *level* does. The table compares both expected values over the same trading hours and days, with the median gaps in points:
+
+| Spans | n | Level gap | Change gap | Same direction | Opposite | No change |
+| --- | --- | --- | --- | --- | --- | --- |
+| Hourly, all | 1947 | 0.0333 | 0.0019 | 434 | 439 | 1074 |
+| Hourly, jumps of 0.01 or more | 153 | 0.0379 | 0.0145 | 58 | 28 | 67 |
+| Daily, all | 285 | 0.0320 | 0.0120 | 142 | 107 | 36 |
+| Daily, jumps of 0.03 or more | 54 | 0.0640 | 0.0495 | 33 | 16 | 5 |
+
+- **In size, yes.** The gap in changes is smaller than the gap in levels in every row.
+- **In direction, only partly.** On jumps, the two moved the same way about twice as often as opposite ways. Across all hourly changes, they split evenly.
+
+The page says both. An event study rests on jumps, so read CPI's with that in mind.
 
 **Jumps.** The included events had 457 hourly jumps of 0.01 points or more in 10,200 hourly changes, and 209 daily jumps of 0.03 or more in 1,602 daily ones.
 

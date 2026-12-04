@@ -39,7 +39,7 @@ export function definitionText({ unit, label, ladder }: Pick<EventAnalysis, "uni
   if (ladder) {
     return (
       `E, ${label}, is the lowest strike plus, for each strike, the 0.1 points to the next one times the chance of being above it. ` +
-      "A result past either end of the strikes counts as that end, so E understates extreme outcomes. Each chance is the " +
+      "A result past either end of the strikes counts as that end, so E understates extreme outcomes. Changes in E are more reliable than its level: next to Kalshi’s exact-value CPI markets (KXECONSTATCPI), a day’s change is a median 0.012 points off, and the level 0.033. Their direction is less certain. When E jumped by 0.03 points or more in a day, those markets moved the same way 33 times out of 54, and the opposite way 16 times. From hour to hour, they moved the opposite way as often as the same way. Each chance is the " +
       "bid/ask midpoint of the hour’s closing book, half the ask without a bid, or halfway from the bid to $1 without an ask; a " +
       "strike without a usable quote in the last 7 days counts as 0 if it was last at most 5¢, or as 1 if it was last at least 95¢. " +
       "E is missing, never carried over, when a higher strike’s chance is more than 5¢ above the one below it, when a quote is " +

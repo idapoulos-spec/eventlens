@@ -744,6 +744,7 @@ Its rules were fixed and committed before any stock data was loaded for CPI: [`d
   - KXCPI-25OCT and KXCPI-25NOV (the 2025 shutdown);
   - those with an expected value in under half of their trading hours, over the last 90 days. An open event is measured up to now, so it can move in or out while it trades (a rule added after the results).
 - **The ends of the ladder.** A result past the lowest or highest strike counts as that end, so the expected value understates extreme outcomes. The page says so.
+- **Changes are more reliable than the level.** Next to Kalshi's exact-value CPI markets (KXECONSTATCPI), the level is a median 0.033 points off and a day's change 0.012. Direction is less certain: on jumps, the two moved the same way about twice as often as opposite ways, and hour to hour they split evenly.
 - **The release.** The value ends at 8:30 AM New York time on release day, even if Kalshi closes the market later. BLS's dates are in `lib/expected/releases.ts`; add each year's when BLS publishes them.
 - **Research opens on daily results,** since the release comes before the market opens. The default jump sizes are 0.01 points hourly and 0.03 daily. With the daily one, the market-adjusted event study can have too few quiet days to run.
 - **The evidence rating hasn't been simulated for CPI,** and the card says so.

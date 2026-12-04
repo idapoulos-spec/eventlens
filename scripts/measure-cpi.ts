@@ -82,6 +82,20 @@ function dailyChanges(marks: LadderMark[]): number[] {
   });
 }
 
+/** Both expected values' changes over the same spans (hourly within a session, or 4 PM to 4 PM), and their levels' gap at each span's end. */
+function pairedChanges(ladder: LadderMark[], exact: { t: number; value: number | null; openSet: string[] }[], daily: boolean) {
+  const at = new Map(exact.map((m) => [m.t, m]));
+  const ends = ladder.filter((m) => isTradingHour(m.t) && (!daily || !isTradingHour(m.t + HOUR_MS)));
+  return ends.flatMap((m, i) => {
+    const prev = ends[i - 1];
+    const [e, f] = [at.get(m.t), prev && at.get(prev.t)];
+    if (!prev || !e || !f || (!daily && m.t - prev.t !== HOUR_MS)) return [];
+    if (m.value === null || prev.value === null || e.value === null || f.value === null) return [];
+    if (m.openSet.join(" ") !== prev.openSet.join(" ") || e.openSet.join(" ") !== f.openSet.join(" ")) return [];
+    return [{ ladder: m.value - prev.value, exact: e.value - f.value, level: Math.abs(m.value - e.value) }];
+  });
+}
+
 async function main() {
   const events = await list("KXCPI");
   const exactEvents = await list("KXECONSTATCPI");
@@ -93,6 +107,8 @@ async function main() {
   // Added after the first run: each expected value in the last hour, against the number CPI came out at.
   const last = { ladder: [] as number[], exact: [] as number[] };
   const sums: number[] = [];
+  // Added on 2026-12-04, after the results: whether changes agree better than levels.
+  const paired = { hourly: [] as ReturnType<typeof pairedChanges>, daily: [] as ReturnType<typeof pairedChanges> };
   const totals: Record<Method, number> = { drop: 0, plain: 0, weighted: 0 };
   const kept: Record<Method, number> = { drop: 0, plain: 0, weighted: 0 };
   let hoursTotal = 0;
@@ -160,6 +176,8 @@ async function main() {
     const exactFinal = exactMarks[exactMarks.length - 1].value;
     if (reported !== null && exactFinal !== null) last.exact.push(exactFinal - reported);
     for (const m of exactMarks) if (m.value !== null) sums.push(m.sumP!);
+    paired.hourly.push(...pairedChanges(by.drop, exactMarks, false));
+    paired.daily.push(...pairedChanges(by.drop, exactMarks, true));
     const eventGaps = { normal: [] as number[], plain: [] as number[], weighted: [] as number[] };
     marks.forEach((t, i) => {
       const e = exactMarks[i].value;
@@ -188,6 +206,14 @@ async function main() {
   const mean = (xs: number[]) => (xs.reduce((s, x) => s + x, 0) / xs.length).toFixed(3);
   console.log(`\nLast hour minus the reported number (mean): ladder ${mean(last.ladder)} over ${last.ladder.length} events, exact-value ${mean(last.exact)} over ${last.exact.length}`);
   console.log(`Exact-value chances add up to (median): ${median(sums).toFixed(2)}`);
+  console.log("\n## Changes against levels (both expected values, median gap in points)\n\n| Spans | n | Level gap | Change gap | Same direction | Opposite | No change |\n| --- | --- | --- | --- | --- | --- | --- |");
+  for (const [name, all, size] of [["Hourly", paired.hourly, HOURLY_JUMP], ["Daily", paired.daily, DAILY_JUMP]] as const) {
+    for (const [label, xs] of [["all", all], [`jumps of ${size} or more`, all.filter((c) => Math.abs(c.ladder) >= size - 1e-9)]] as const) {
+      const same = xs.filter((c) => c.ladder * c.exact > 0).length;
+      const opposite = xs.filter((c) => c.ladder * c.exact < 0).length;
+      console.log(`| ${name}, ${label} | ${xs.length} | ${median(xs.map((c) => c.level)).toFixed(4)} | ${median(xs.map((c) => Math.abs(c.ladder - c.exact))).toFixed(4)} | ${same} | ${opposite} | ${xs.length - same - opposite} |`);
+    }
+  }
   const rate = ([a, b]: number[]) => a / b;
   console.log(`\nHourly jumps of ${HOURLY_JUMP} or more: normal ${jumps.normal.join(" of ")}, plain ${jumps.plain.join(" of ")}, weighted ${jumps.weighted.join(" of ")}`);
   console.log("\n## Jumps per event\n\n| Event | Drop: hourly | Drop: daily | Weighted: hourly | Weighted: daily |\n| --- | --- | --- | --- | --- |");
