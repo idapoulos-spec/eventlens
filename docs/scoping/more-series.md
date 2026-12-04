@@ -134,7 +134,7 @@ These figures come from a one-off prototype that isn't in the repository. It use
 
 ### The signal's rules S1–S10
 
-The rules are frozen, and new series won't run them. None names the Fed, but two depend on its numbers:
+The rules are frozen, and non-Fed markets won't run them. None names the Fed, but two depend on its numbers:
 
 | Rules | Depends on |
 | --- | --- |
@@ -169,7 +169,7 @@ Chosen by economic reasoning only and written here before any stock data is look
 
 ## 7. Build plan for v0.19.0: KXCPI only
 
-1. **Signal gate.** No Leans Buy/Sell outside Fed decisions. The gate sits outside `signal.ts`, and Fed pages stay identical.
+1. **Signal gate.** Every non-Fed market shows the signal panel in a muted state instead of a lean ([section 8](#8-decided-the-signal-on-non-fed-markets)). Fed pages stay identical.
 2. **Collector and backfill.** No code change. You add the row with the owner login, and the next scheduled run fetches the whole history on its own:
    ```bash
    pnpm db:watchlist add kalshi_series KXCPI --intervals 60,1440
@@ -186,18 +186,29 @@ Chosen by economic reasoning only and written here before any stock data is look
 
 ### Constraints
 
-- The signal's rules and its track record stay Fed-only and frozen. New series get no leans until a separate pre-registered validation is done.
+- The signal's rules and its track record stay Fed-only and frozen. No other market gets leans until a separate pre-registered validation is done.
 - Stock pairings are fixed before any data is looked at.
 - No stored or displayed stock prices beyond today's Twelve Data rules.
 - Golden tests and figures are never re-pinned.
 - The app stays read-only on the database, and `.env.local` is never opened.
 - `lib/store/`, `db/migrations/0001_init.sql`, `lib/kalshi/historical.ts`, and `lib/kalshi/candles.ts` stay frozen.
 
-## 8. Decision needed
+## 8. Decided: the signal on non-Fed markets
 
-**Should the signal disappear from every non-Fed market, or only from the new series?**
+**Decided on 2026-12-04. Not built yet.** On every non-Fed market, the signal panel stays but is muted. It reads:
 
-I recommend every non-Fed market. You asked for the signal to stay Fed-only, and only Fed decisions have a track record. The catch is that existing pages, such as "US recession in 2027", would lose a panel they show today.
+> Signal: not available for this market. It has only been tested on Fed decisions.
+
+The analysis, evidence meter, and bottom line stay as they are.
+
+**What the build needs:**
+- **What counts as a Fed decision:** KXFEDDECISION events and their markets, and the older FEDDECISION ones. Other rate markets, such as KXFED, are muted. The check can't be "has an expected value", because KXCPI will have one too.
+- **What the muted panel leaves out:** the label, evidence level, reason, chips, track record, and rules. The signal's background check doesn't run either.
+- **Keep "not financial advice" on the card.** Today only the signal panel says it. The muted panel keeps the second half of that line: "Not financial advice; markets can move for reasons this tool doesn't measure."
+- **Fix text that mentions the signal.** The Research footer and the report's caveats say "the experimental signal above leans on those patterns". On non-Fed markets they drop that part and still say it isn't a prediction or financial advice.
+- **Reports** show the same muted text.
+- **Frozen files stay frozen.** The check goes in the page code, not `lib/analytics/signal.ts`. It's an optional setting, so existing tests keep their inputs and golden tests keep their figures.
+- **New tests:** a KXCPI market and a recession market show the muted panel, and Fed events and markets show the full one.
 
 ## Appendix: per-event numbers
 
