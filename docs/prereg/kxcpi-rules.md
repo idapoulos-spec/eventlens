@@ -1,6 +1,6 @@
 # Rules for the monthly CPI events (KXCPI)
 
-**Status.** Written on 2026-12-04, before `scripts/measure-cpi.ts` had run and before any stock price was loaded for CPI. The rules don't change after this commit. Results go in section 6, in a later commit.
+**Status.** Written on 2026-12-04, before `scripts/measure-cpi.ts` had run and before any stock price was loaded for CPI. The rules don't change after this commit. Results go in section 6, in a later commit. One rule was added after the results and is marked with its date, in section 2.
 
 **What had been seen.** Only Kalshi data: the event list, and the counts in [`docs/scoping/more-series.md`](../scoping/more-series.md) (jumps and out-of-order hours for the 10 events from 26JAN to 26OCT). No stock price and no correlation.
 
@@ -25,6 +25,8 @@ The chance that CPI is above a higher strike can't be higher. An hour is **out o
 An event is included only if at least **50%** of its trading hours have an expected value, under the choice in section 1.
 
 Trading hours are the tops of the hour from 10 AM to 4 PM New York time on weekdays. They're counted over the 90 days before the event ends, or since it opened if that's later.
+
+**Added on 2026-12-04, after the results in section 6:** an event that's still open is measured up to now, since it hasn't ended. So it can move in or out of the study while it trades. The measured results cover finished events only, so this didn't affect them.
 
 ## 3. Left out
 
@@ -146,4 +148,4 @@ Shares are rounded down, so one just short of 50% never shows as 50%. The 9 even
 ### Notes on how this was run
 
 - **Two runs.** The first run gave the same choice. Afterwards the script changed in two ways: shares are rounded down, and it also checks the last hour against the reported number. Neither touches the rules.
-- **Events still open.** Section 2 measures the 90 days before an event *ends*. For an open event, the app measures up to now, so an event can move in or out of the study while it trades. This wasn't spelled out before the results.
+- **Events still open.** The rule for them was added after these results: see section 2.

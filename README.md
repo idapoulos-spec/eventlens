@@ -742,7 +742,7 @@ Its rules were fixed and committed before any stock data was loaded for CPI: [`d
 - **Events left out** still show their Kalshi prices and the reason, with no stock comparison or Research, and scans skip them:
   - those with fewer than 5 strikes;
   - KXCPI-25OCT and KXCPI-25NOV (the 2025 shutdown);
-  - those with an expected value in under half of their trading hours, over the last 90 days. An open event is measured up to now, so it can move in or out while it trades.
+  - those with an expected value in under half of their trading hours, over the last 90 days. An open event is measured up to now, so it can move in or out while it trades (a rule added after the results).
 - **The ends of the ladder.** A result past the lowest or highest strike counts as that end, so the expected value understates extreme outcomes. The page says so.
 - **The release.** The value ends at 8:30 AM New York time on release day, even if Kalshi closes the market later. BLS's dates are in `lib/expected/releases.ts`; add each year's when BLS publishes them.
 - **Research opens on daily results,** since the release comes before the market opens. The default jump sizes are 0.01 points hourly and 0.03 daily. With the daily one, the market-adjusted event study can have too few quiet days to run.

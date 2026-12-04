@@ -59,6 +59,7 @@ import { Term } from "../plain/Term";
 import { bottomLine } from "../plain/summary";
 import { partId, useDelayed, usePanelJobs } from "./panelJobs";
 import { Caption, Flag, fmtR, lowerFirst, plural, Segmented, Table, ValuesTable } from "./parts";
+import { tooFewQuiet } from "./quiet";
 import {
   eventFamilyText,
   formatCi,
@@ -1416,6 +1417,8 @@ function EventStudyCard({
     </Card>
   );
   if (study === null || tests === null) {
+    const quiet = tooFewQuiet({ variable, stock: stockSymbol, benchmark: adjustment?.benchmark ?? "the market", threshold, resolution });
+    if (quiet) return card(<Notice tone="info" {...quiet} />);
     return card(
       <Notice
         tone="info"
