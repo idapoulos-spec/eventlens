@@ -5,6 +5,7 @@ import { findEvent, loadEvent, loadEventLong } from "@/lib/expected/load";
 import { findKalshiMarket, researchWindowOf } from "@/lib/history/market";
 import { getLongResearchHistory, getResearchHistory } from "@/lib/history/research";
 import { fail, ok, type Result } from "@/lib/result";
+import { LONG_FAILED } from "./rows";
 import type { ScanKalshi } from "./types";
 
 // One candidate's Kalshi side, read by the loaders its own page uses: the data store first, the live
@@ -23,7 +24,7 @@ async function marketKalshi(ticker: string, long: boolean, asOf: number | null):
   ]);
   if (!f.ok) return f;
   if (!history.ok) return history;
-  if (!longHistory.ok) return fail(longHistory.error.code, "Its longer history couldn't be loaded.");
+  if (!longHistory.ok) return fail(longHistory.error.code, LONG_FAILED);
   const close = f.data.market.closeTime === null ? NaN : Date.parse(f.data.market.closeTime);
   return ok({
     kind: "market",
@@ -44,11 +45,11 @@ async function eventKalshi(ticker: string, long: boolean, asOf: number | null): 
   const [event, longMarks] = await Promise.all([loadEvent(found.data, now, asOf), long ? loadEventLong(found.data, now, asOf) : Promise.resolve(ok(null))]);
   // As the event page decides Research is unavailable (EventDashboard's noExpected).
   if (event.problem !== null || event.outcomes.some((o) => o.unmapped !== null)) {
-    return fail("unmapped", "Its outcomes can't all be given values, so it has no expected value.");
+    return fail("unmapped", "EventLens can't tell what every outcome is worth, so it has no expected value to test.");
   }
   if (event.ladder?.excluded != null) return fail("left_out", event.ladder.excluded);
-  if (!event.marks.some((m) => m.value !== null)) return fail("no_expected", "Its expected value is missing at every hour in the window.");
-  if (!longMarks.ok) return fail(longMarks.error.code, "Its longer history couldn't be loaded.");
+  if (!event.marks.some((m) => m.value !== null)) return fail("no_expected", "It has no expected value at any hour in this window, so there's nothing to compare.");
+  if (!longMarks.ok) return fail(longMarks.error.code, LONG_FAILED);
   return ok({
     kind: "event",
     marks: event.marks.map(toPoint),

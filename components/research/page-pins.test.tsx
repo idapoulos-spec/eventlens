@@ -51,13 +51,17 @@ const TERM_MARKER = /<span data-term=""[^>]*><button type="button" aria-expanded
 const ROLLING_SUMMARY =
   /(How the correlation moved over time:) it ranged between (\S+) and (\S+) \((?:latest ([^\s)]+)|no latest value: one series didn&#x27;t move in that window)\)/g;
 
-/** The markup the pins cover: everything but the controls added for studies and reports and the plain-English card, with terms read back as text and the rolling summary as first worded. */
+/** The Market adjustment card's last sentence, reworded 2026-12-04 from "raises the odds that one result looks significant by chance". */
+const CHANCE_NOTE = "raises the chance that one result looks significant by luck.";
+
+/** The markup the pins cover: everything but the controls added for studies and reports and the plain-English card, with terms read back as text and reworded sentences as first worded. */
 export function pinnedMarkup(html: string): string {
   return html
     .replace(/<section data-report-controls[\s\S]*?<\/section>/g, "")
     .replace(/<section data-plain-english[\s\S]*?<\/section>/g, "")
     .replace(TERM_MARKER, "$1")
-    .replace(ROLLING_SUMMARY, (_, lead, min, max, latest = "—") => `${lead} from ${min} to ${max} (latest ${latest})`);
+    .replace(ROLLING_SUMMARY, (_, lead, min, max, latest = "—") => `${lead} from ${min} to ${max} (latest ${latest})`)
+    .replace(CHANCE_NOTE, "raises the odds that one result looks significant by chance.");
 }
 
 let db: TestDb;
@@ -139,6 +143,8 @@ describe("the Research panel's markup is unchanged", () => {
     const html = await marketMarkup("NVDA", LIVE_MARKET.ticker);
     expect(html).toContain("Same-hour correlation");
     expect(html).toMatch(/it ranged between \S+ and \S+ \(latest [+−]\d\.\d\d\)\./);
+    expect(html).toContain(CHANCE_NOTE);
+    expect(html).not.toMatch(/\bodds\b/i);
     // The plain-English card is there, and left out of the pin; so are the glossary markers, read back as their terms.
     expect(html).toContain("<section data-plain-english");
     expect(html.replace(/<section data-plain-english[\s\S]*?<\/section>/g, "").match(TERM_MARKER)?.length).toBeGreaterThanOrEqual(6);
@@ -218,6 +224,9 @@ describe("the scan's results markup is unchanged", () => {
     const html = renderToStaticMarkup(<ScanResults run={run} {...settings} />);
     expect(html).toContain("Exploratory leads, not findings.");
     expect(html).toMatch(/Prices in /);
+    // The banner's terms are marked; the pin reads them back as text.
+    const banner = html.slice(html.indexOf("Exploratory leads, not findings."), html.indexOf("The corrections cover this scan only."));
+    expect([...banner.matchAll(TERM_MARKER)].map((m) => m[1])).toEqual(["p", "Holm", "|r|"]);
     expect(sha(pinnedMarkup(withoutTimings(html)))).toBe("676ca7961e1a7870");
     run.dispose();
   });

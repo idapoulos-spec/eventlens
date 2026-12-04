@@ -8,6 +8,7 @@ import type { LeaveOneOut } from "@/lib/analytics/fragility";
 import type { Provenance } from "@/lib/history/types";
 import { correctScan, leaveOneOutTargets, rankScan, scanCandidateSteps, scanLeaveOneOutSteps, type Correction, type ScanInput, type ScanTest } from "@/lib/analytics/scan";
 import type { WindowChoice } from "@/lib/history/window";
+import { DEFAULT_BENCHMARK } from "@/lib/market-data/benchmark-series";
 import type { BenchmarkSeries } from "@/lib/market-data/types";
 import { RETRY_STATUSES, SCAN_ASOF_PARAM, spanParams } from "@/lib/scan/api";
 import { scanStock, type ScanStock } from "@/lib/scan/bars";
@@ -380,15 +381,15 @@ export class ScanRun {
 
 /** Why a loaded candidate has no p-value, in the page's words. */
 export function untestedReason(test: ScanTest): string {
-  if (!test.primary) return "No market model: the benchmark has too few prices in its window.";
+  if (!test.primary) return `${DEFAULT_BENCHMARK.symbol} has too few prices in this window to separate the stock's own moves from the market's.`;
   switch (test.primary.pUnavailable) {
     case "too_few_pairs":
-      return "Too few intervals with both prices in its window.";
+      return "Kalshi and the stock have too few prices at the same times in this window (at least 10 pairs are needed).";
     case "too_few_blocks":
-      return "Fewer than 8 sessions in its window, so no p-value (as on its page).";
+      return "This window covers too few trading days for a reliable test.";
     case "no_variation":
-      return "Its Kalshi value didn't move in the window.";
+      return "Its Kalshi value never changed in this window, so there's nothing to compare.";
     default:
-      return "The test is unstable on its data (as on its page).";
+      return "A single hour or day decides the whole result, so it can't be relied on.";
   }
 }

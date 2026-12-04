@@ -463,6 +463,11 @@ function leadLagBlocks(i: AnalysisReportInput, adjustment: Adjustment | null): B
   ];
 }
 
+/** The rolling correlation's range and latest value, worded as the page's summary under its chart. */
+export function rollingRange(rs: number[], latest: number | null): string {
+  return `ranged between ${fmtR(Math.min(...rs))} and ${fmtR(Math.max(...rs))} (${latest === null ? "no latest value: one series didn’t move in that window" : `latest ${fmtR(latest)}`})`;
+}
+
 function rollingBlocks(i: AnalysisReportInput, adjustment: Adjustment | null): Block[] {
   const settings = SETTINGS[i.resolution];
   const w = settings.rollingWindow;
@@ -486,7 +491,7 @@ function rollingBlocks(i: AnalysisReportInput, adjustment: Adjustment | null): B
     ...chart,
     p(
       has
-        ? `The ${settings.same.toLowerCase()} correlation over the last ${w} intervals (${settings.rollingSpan})${adjustment ? `, market-adjusted vs. ${adjustment.benchmark}` : ""} moved from ${fmtR(Math.min(...rs))} to ${fmtR(Math.max(...rs))} (latest ${fmtR(latest)}).`
+        ? `The ${settings.same.toLowerCase()} correlation over the last ${w} intervals (${settings.rollingSpan})${adjustment ? `, market-adjusted vs. ${adjustment.benchmark}` : ""} ${rollingRange(rs, latest)}.`
         : `Not enough data for a rolling view: it needs at least ${w + ROLLING_EXTRA} usable intervals; this window has ${changes}.`,
     ),
     p(`Descriptive only: no significance is claimed. Each point uses just ${w} intervals and shares ${w - 1} of them with the next, so its swings aren’t independent evidence.`),

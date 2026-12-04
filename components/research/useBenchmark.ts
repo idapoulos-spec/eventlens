@@ -4,7 +4,7 @@
 // /api/benchmark when picked. Loaded benchmarks stay in memory for the analysis, so switching
 // back to one costs no request.
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BENCHMARK_END_PARAM, BENCHMARK_FROZEN_PARAM } from "@/lib/history/window";
 import {
   BENCHMARK_API_PATH,
@@ -23,7 +23,8 @@ export interface BenchmarkChoice {
 
 export type BenchmarkStatus =
   | { state: "ready" }
-  | { state: "loading"; choice: BenchmarkChoice }
+  /** `retryAt`: waiting to try again at this time (ms since 1970), after a failure that may pass. */
+  | { state: "loading"; choice: BenchmarkChoice; retryAt?: number }
   | { state: "error"; choice: BenchmarkChoice; message: string };
 
 const OFFLINE = "Couldn't reach the server. Check your connection and try again.";
@@ -52,6 +53,56 @@ export async function fetchBenchmark(
   }
 }
 
+// A failed load is tried again before an error shows: once after a moment if Twelve Data was slow,
+// unreachable, or failed, and once when its next minute starts if the minute's requests were used up
+// (trying sooner only wastes them: turned-away requests count toward the limit). So a load that keeps
+// failing costs at most two more tries, 2 credits each. The retries run in the browser: the page's own
+// load has no time left for them on the server (app/page.tsx, maxDuration).
+const QUICK_RETRY_MS = 2_000;
+const QUICK_RETRY = new Set(["timeout", "unavailable", "upstream", "offline"]);
+const BUSY_RETRY = "rate_limited";
+
+/** Whether a failure may pass on its own, so it's worth another try. */
+export const mayRetry = (code: string) => QUICK_RETRY.has(code) || code === BUSY_RETRY;
+
+/** How long to wait before trying again after this failure (ms), or null once it's been retried, or can't pass. */
+export function retryDelay(code: string, tried: ReadonlySet<string>, now: number): number | null {
+  if (code === BUSY_RETRY) return tried.has("busy") ? null : 60_000 - (now % 60_000) + 2_000;
+  return QUICK_RETRY.has(code) && !tried.has("quick") ? QUICK_RETRY_MS : null;
+}
+
+/** Resolves after `ms`, or at once if `signal` aborts. */
+const pause = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    if (signal?.aborted) return resolve();
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener("abort", () => (clearTimeout(timer), resolve()), { once: true });
+  });
+
+/**
+ * fetchBenchmark, with the retries above. `failed` starts it as if that failure had just happened
+ * (the server's own load), so the first request waits its turn.
+ */
+export async function loadBenchmark(
+  symbol: string,
+  { failed = null, onWait, ...options }: Parameters<typeof fetchBenchmark>[1] & { failed?: string | null; onWait?: (retryAt: number) => void } = {},
+): Promise<Result<BenchmarkSeries> | null> {
+  const tried = new Set<string>();
+  let code = failed;
+  for (;;) {
+    if (code !== null) {
+      const wait = retryDelay(code, tried, Date.now())!;
+      tried.add(code === BUSY_RETRY ? "busy" : "quick");
+      onWait?.(Date.now() + wait);
+      await pause(wait, options.signal);
+      if (options.signal?.aborted) return null;
+    }
+    const result = await fetchBenchmark(symbol, options);
+    if (!result || result.ok || retryDelay(result.error.code, tried, Date.now()) === null) return result;
+    code = result.error.code;
+  }
+}
+
 export interface Benchmark {
   /** The benchmark in use. */
   active: BenchmarkChoice;
@@ -77,26 +128,27 @@ export function useBenchmark(
   const [loaded, setLoaded] = useState<Record<string, BenchmarkSeries>>(() =>
     initial?.ok ? { [initial.data.symbol]: initial.data } : {},
   );
+  // The server's own load failed in a way that may pass: try again before showing an error (below).
+  const retryFirst = initial && !initial.ok && mayRetry(initial.error.code) ? initial.error.code : null;
   const [status, setStatus] = useState<BenchmarkStatus>(() =>
-    initial && !initial.ok ? { state: "error", choice: first, message: initial.error.message } : { state: "ready" },
+    !initial || initial.ok ? { state: "ready" } : retryFirst ? { state: "loading", choice: first } : { state: "error", choice: first, message: initial.error.message },
   );
   // The request in flight, if any. A ref, so a second pick of the same symbol in the same
   // event (a picked result, then Enter) doesn't start another request.
   const pending = useRef<{ symbol: string; controller: AbortController } | null>(null);
 
-  async function choose(choice: BenchmarkChoice, { skipLoad = false } = {}) {
-    if (pending.current?.symbol === choice.symbol) return;
-    pending.current?.controller.abort();
-    pending.current = null;
-    if (skipLoad || loaded[choice.symbol]) {
-      setActive(choice);
-      setStatus({ state: "ready" });
-      return;
-    }
+  /** Loads a benchmark and switches to it, unless another is picked first. */
+  async function load(choice: BenchmarkChoice, failed: string | null = null) {
     const controller = new AbortController();
     pending.current = { symbol: choice.symbol, controller };
     setStatus({ state: "loading", choice });
-    const result = await fetchBenchmark(choice.symbol, { end, frozen, signal: controller.signal });
+    const result = await loadBenchmark(choice.symbol, {
+      end,
+      frozen,
+      signal: controller.signal,
+      failed,
+      onWait: (retryAt) => setStatus({ state: "loading", choice, retryAt }),
+    });
     if (!result) return;
     pending.current = null;
     if (result.ok) {
@@ -106,6 +158,29 @@ export function useBenchmark(
     } else {
       setStatus({ state: "error", choice, message: result.error.message });
     }
+  }
+
+  // Runs once; React's Strict Mode (next dev) runs it, stops it, and runs it again.
+  const retry = useRef(load);
+  useEffect(() => {
+    if (retryFirst) void retry.current(first, retryFirst);
+    return () => {
+      pending.current?.controller.abort();
+      pending.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the first load is retried
+  }, []);
+
+  function choose(choice: BenchmarkChoice, { skipLoad = false } = {}) {
+    if (pending.current?.symbol === choice.symbol) return;
+    pending.current?.controller.abort();
+    pending.current = null;
+    if (skipLoad || loaded[choice.symbol]) {
+      setActive(choice);
+      setStatus({ state: "ready" });
+      return;
+    }
+    void load(choice);
   }
 
   return { active, series: loaded[active.symbol] ?? null, status, choose };

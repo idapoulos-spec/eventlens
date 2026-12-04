@@ -27,7 +27,8 @@ const KEEP = 40;
 const EMPTY: ReadonlyMap<string, PanelMessage> = new Map();
 const now = () => performance.now();
 
-class PanelJobs {
+/** Exported for its test. */
+export class PanelJobs {
   private run = panelRunner();
   private queue: { id: string; steps: Generator<PanelMessage | null, void> }[] = [];
   private results = new Map<string, PanelMessage>();
@@ -102,6 +103,9 @@ class PanelJobs {
     this.queue = [];
     this.channel?.port1.close();
     this.channel = null;
+    // The closed channel drops a slice already on its way, so the next request has to schedule its own:
+    // React's Strict Mode (next dev) unmounts every component once and mounts it again.
+    this.scheduled = false;
     this.listeners.clear();
   }
 

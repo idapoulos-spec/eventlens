@@ -848,7 +848,7 @@ function windowNote(
   if (choice === "all") {
     const start = long?.ok && long.data ? long.data.start : null;
     if (opened !== null && start !== null && start > opened + DAY_MS) {
-      return `All reaches back ${days(start)} days, to ${formatDate(start)}: the most history one request of stock bars holds. ${subject} opened ${formatDate(opened)}.`;
+      return `All reaches back ${days(start)} days, to ${formatDate(start)}, as far as the stock’s price history goes here. ${subject} opened ${formatDate(opened)}.`;
     }
     return opened === null ? null : `All covers the whole life since ${lowerFirst(subject)} opened on ${formatDate(opened)}: ${days(opened)} days${same}.`;
   }

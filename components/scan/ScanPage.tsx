@@ -22,7 +22,9 @@ import { useReportControl } from "../report/useReportControl";
 import type { Report } from "@/lib/report/model";
 import { APP_COMMIT, APP_VERSION } from "@/lib/report/version";
 import { ScanBottomLine } from "../plain/BottomLineCard";
+import { GLOSSARY_BY_ID, type GlossaryEntry } from "../plain/glossary";
 import { scanBottomLine } from "../plain/summary";
+import { markTerms } from "../plain/Term";
 import { Caption, Flag, fmtR, Segmented } from "../research/parts";
 import { formatCi } from "../research/stats";
 import { KalshiSearch } from "../search/KalshiSearch";
@@ -342,6 +344,13 @@ export function ScanResults({
   const median = medianAbs(tested.flatMap(({ s }) => (s.test.primary?.estimate == null ? [] : [s.test.primary.estimate])));
   const note = correlationNote(tested.map(({ i }) => candidates[i]));
   const final = pending === 0;
+  const banner = [
+    chanceLine(under, tested.length),
+    `${survivorsLine(holm, bh)}${final ? "" : " So far: candidates still to come count as p = 1, so these can only grow, and a result marked as surviving keeps surviving."}`,
+    `${WINNERS_CURSE}${median === null ? "" : ` For comparison, the median |r| across this scan is ${median.toFixed(2)}.`}`,
+    ...(note ? [note] : []),
+    SCOPE_NOTE,
+  ];
   // The bottom-line summary: the counts and the strongest lead in everyday words, "so far" while it runs.
   const lineSummary = useMemo(() => scanBottomLine({ stock, choice, resolution, candidates, snap }), [stock, choice, resolution, candidates, snap]);
 
@@ -371,14 +380,9 @@ export function ScanResults({
       <div className="mb-4 rounded-lg border border-warn/40 bg-surface-raised p-4 text-sm">
         <p className="font-medium text-ink">Exploratory leads, not findings.</p>
         <ul className="mt-2 list-disc space-y-1.5 pl-5 text-ink-secondary">
-          <li>{chanceLine(under, tested.length)}</li>
-          <li>
-            {survivorsLine(holm, bh)}
-            {!final && " So far: candidates still to come count as p = 1, so these can only grow, and a result marked as surviving keeps surviving."}
-          </li>
-          <li>{WINNERS_CURSE}{median !== null && ` For comparison, the median |r| across this scan is ${median.toFixed(2)}.`}</li>
-          {note && <li>{note}</li>}
-          <li>{SCOPE_NOTE}</li>
+          {markTerms(banner, BANNER_TERMS).map((line, i) => (
+            <li key={i}>{line}</li>
+          ))}
         </ul>
       </div>
 
@@ -423,6 +427,13 @@ export function ScanResults({
     </Card>
   );
 }
+
+/** The glossary terms the exploratory-leads banner marks, by the symbols it uses for them. */
+const BANNER_TERMS: GlossaryEntry[] = [
+  { ...GLOSSARY_BY_ID["p-value"], phrases: ["p"] },
+  { ...GLOSSARY_BY_ID["holm-bh"], phrases: ["Holm"] },
+  { ...GLOSSARY_BY_ID.correlation, phrases: ["|r|"] },
+];
 
 /** The finished scan's frozen link, with Copy link, Save study, and Report beside it, and what it reproduces. */
 function FrozenScanLink({

@@ -225,14 +225,14 @@ async function Comparison({
     );
   }
   if (k.data.history.length === 0) {
-    return card(<Notice tone="info" title="Comparison unavailable" message="Kalshi has no price history for this market in the last 7 days." />);
+    return card(<Notice tone="info" title="Comparison unavailable" message="Kalshi has no prices for this market in the last 7 days, so there's nothing to compare." />);
   }
   const aligned = alignSeries(
     k.data.history,
     s.data.intraday.map((b) => ({ t: b.t, value: b.close })),
   );
   if (aligned.length < 2) {
-    return card(<Notice tone="info" title="Comparison unavailable" message="The Kalshi and stock histories do not overlap in time yet." />);
+    return card(<Notice tone="info" title="Comparison unavailable" message="Kalshi and the stock have no prices at the same times yet, so there's nothing to compare." />);
   }
   return card(<ComparisonChart points={aligned} stockSymbol={s.data.quote.symbol} currency={s.data.quote.currency} />);
 }
