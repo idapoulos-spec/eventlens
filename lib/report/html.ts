@@ -22,7 +22,7 @@ const STYLE = `
   .by { color: #3a414a; margin-bottom: 16px; }
   dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0 0 10px; }
   dt { color: #5b6470; }
-  dd { margin: 0; }
+  dd { margin: 0; overflow-wrap: anywhere; }
   .scroll { overflow-x: auto; }
   .scroll:focus-visible { outline: 2px solid #1d5fb8; outline-offset: 2px; }
   table { border-collapse: collapse; width: 100%; margin: 4px 0 6px; font-size: 12px; font-variant-numeric: tabular-nums; break-inside: avoid; }
