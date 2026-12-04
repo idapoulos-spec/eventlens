@@ -45,8 +45,19 @@ export const SIGNAL_TITLE = "Experimental signal";
 export const SIGNAL_RULES_TITLE = "The full rules";
 export const DECIDED_LABEL = "How it’s decided:";
 
+const NOT_ADVICE = "Not financial advice; markets can move for reasons this tool doesn’t measure.";
 /** Said once, at the end of the panel, and in a report. */
-export const SIGNAL_DISCLAIMER = "Experimental signal based on past patterns. Not financial advice; markets can move for reasons this tool doesn’t measure.";
+export const SIGNAL_DISCLAIMER = `Experimental signal based on past patterns. ${NOT_ADVICE}`;
+
+/** The panel where the signal hasn't been tested (every market that isn't a Fed decision): no label, evidence, rules, or track record. */
+export interface MutedSignal {
+  text: string;
+  disclaimer: string;
+}
+export const MUTED_SIGNAL: MutedSignal = {
+  text: "Signal: not available for this market. It has only been tested on Fed decisions.",
+  disclaimer: NOT_ADVICE,
+};
 
 /** The one sentence a scan says about the signal: it has none. */
 export const SCAN_NO_SIGNAL = "A scan has no experimental signal: it runs so many tests at once that a lead could just be luck.";

@@ -195,7 +195,7 @@ export function ScanPage({ initial }: { initial: ScanLink }) {
           {source === "tickers" && (
             <div className="grid gap-3">
               <div>
-                <span className="mb-1.5 block text-xs font-medium text-ink-secondary">Add from search (open markets and Fed decision events)</span>
+                <span className="mb-1.5 block text-xs font-medium text-ink-secondary">Add from search (open markets, and Fed decision or monthly CPI events)</span>
                 <KalshiSearch
                   value={search}
                   onSelect={(ticker, result) => {

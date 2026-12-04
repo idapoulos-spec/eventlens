@@ -19,6 +19,7 @@ import { StockSearch } from "../search/StockSearch";
 import { cachedStockResults, unlistedTickerMatch } from "../search/StockSearchFetch";
 import { Card, Notice, Stat } from "../ui";
 import { Caption, Flag, fmtR, plural, Table } from "./parts";
+import { missingPaths } from "./quiet";
 import { formatCi, formatP, methodText, RoleBadge, unavailableText } from "./stats";
 import type { Benchmark, BenchmarkChoice } from "./useBenchmark";
 import { Term } from "../plain/Term";
@@ -121,7 +122,7 @@ export function MarketAdjustmentCard({ stockSymbol, benchmark, isSelf, market, r
       {market && model && (
         <>
           <ModelStats model={model} stockSymbol={stockSymbol} bench={bench} resolution={resolution} sample={sample} noun={noun} />
-          <Comparison market={market} raw={raw} stockSymbol={stockSymbol} bench={bench} resolution={resolution} sample={sample} unit={unit} same={same} changes={changes} />
+          <Comparison market={market} raw={raw} stockSymbol={stockSymbol} bench={bench} resolution={resolution} sample={sample} unit={unit} same={same} changes={changes} missing={missingPaths(variable, resolution)} />
           <KalshiRegressionNote market={market} stockSymbol={stockSymbol} bench={bench} resolution={resolution} sample={sample} noun={noun} variable={variable} />
         </>
       )}
@@ -283,6 +284,7 @@ function Comparison({
   unit,
   same,
   changes,
+  missing,
 }: {
   market: MarketAdjustment;
   raw: Props["raw"];
@@ -294,6 +296,8 @@ function Comparison({
   same: string;
   /** "Kalshi changes" or "ΔE". */
   changes: string;
+  /** Why the event study's beta-adjusted paths are missing, when they are. */
+  missing: string;
 }) {
   const abnormal = correlationStats(pairs(market.abnormal ?? []));
   const excess = correlationStats(pairs(market.excess));
@@ -323,7 +327,7 @@ function Comparison({
         path by {end}. Simple excess subtracts {bench}’s return one for one (beta 1, no alpha).{" "}
         {eventModel
           ? `The event study’s beta-adjusted paths use a separate beta, ${eventModel.beta.toFixed(2)}, also from ${modelSample(eventModel, resolution, sample)} but leaving out every jump window, so the jumps don’t shape it.`
-          : "Too few intervals fall outside the jump windows to estimate the event study’s beta, so its beta-adjusted paths are missing."}
+          : missing}
         {market.missingBenchmark > 0 &&
           ` ${plural(market.missingBenchmark, ["interval has", "intervals have"])} no ${bench} price at both ends and ${market.missingBenchmark === 1 ? "is" : "are"} left out of the adjusted rows.`}
       </p>

@@ -2,7 +2,7 @@ import { MAPPED_BY_TEXT } from "@/lib/expected/mapping";
 import type { EventAnalysis, EventOutcome, ExpectedChange } from "@/lib/expected/types";
 import { formatCents, formatDateTime, formatProbability } from "@/lib/format";
 import { Card, Delta, Notice, Stat } from "../ui";
-import { definitionText, formatExpected, MISSING_TEXT, RULE_TEXT, unmappedText } from "./text";
+import { definitionText, formatExpected, formatLevel, MISSING_TEXT, RULE_TEXT, unmappedText } from "./text";
 
 const CHANGE_NOTE: Record<NonNullable<ExpectedChange["unavailable"]>, string> = {
   no_current: "No current value",
@@ -37,18 +37,20 @@ function Headline({ event }: { event: EventAnalysis }) {
   const live = event.phase === "open" && event.window.end === null;
   const { current } = event;
   const label = event.label.charAt(0).toUpperCase() + event.label.slice(1);
+  if (event.ladder?.excluded != null) return <Stat size="lg" label={label} value="—" detail="Left out of the study" />;
   if (current === null) {
     return <Stat size="lg" label={label} value="—" detail="No value before the close" />;
   }
+  const sum = current.sumP === null ? "" : ` · Σp ${current.sumP.toFixed(3)}`;
   const detail =
     current.value === null
       ? `Missing: ${MISSING_TEXT[current.missing!]}`
       : live
-        ? `From live books, ${formatDateTime(current.t)} · Σp ${current.sumP!.toFixed(3)}`
+        ? `From live books, ${formatDateTime(current.t)}${sum}`
         : event.window.frozen
-          ? `Last value by the link’s as-of time, ${formatDateTime(current.t, { withYear: true })} · Σp ${current.sumP!.toFixed(3)}`
-          : `Last value before the close, ${formatDateTime(current.t, { withYear: true })} · Σp ${current.sumP!.toFixed(3)}`;
-  return <Stat size="lg" label={label} value={formatExpected(current.value, event.unit, 1)} detail={detail} />;
+          ? `Last value by the link’s as-of time, ${formatDateTime(current.t, { withYear: true })}${sum}`
+          : `Last value before the close, ${formatDateTime(current.t, { withYear: true })}${sum}`;
+  return <Stat size="lg" label={label} value={formatLevel(event, current.value)} detail={detail} />;
 }
 
 /** The outcomes: what each is worth and how that was read, its probability and weight, and its book or result. */
@@ -62,15 +64,19 @@ function OutcomesTable({ event, live }: { event: EventAnalysis; live: boolean })
             <th scope="col" className={th}>
               Outcome
             </th>
-            <th scope="col" className={`${th} text-right`}>
-              Value
-            </th>
+            {!event.ladder && (
+              <th scope="col" className={`${th} text-right`}>
+                Value
+              </th>
+            )}
             <th scope="col" className={`${th} text-right`}>
               {live ? "p now" : event.window.frozen ? "p then" : "p at close"}
             </th>
-            <th scope="col" className={`${th} text-right`}>
-              Weight
-            </th>
+            {!event.ladder && (
+              <th scope="col" className={`${th} text-right`}>
+                Weight
+              </th>
+            )}
             <th scope="col" className={`${th} text-right`}>
               {live ? "Bid / ask" : "Result"}
             </th>
@@ -78,7 +84,7 @@ function OutcomesTable({ event, live }: { event: EventAnalysis; live: boolean })
         </thead>
         <tbody className="text-ink-secondary">
           {event.outcomes.map((o) => (
-            <OutcomeRow key={o.ticker} o={o} unit={event.unit} live={live} />
+            <OutcomeRow key={o.ticker} o={o} unit={event.unit} live={live} ladder={event.ladder !== null} />
           ))}
         </tbody>
       </table>
@@ -86,7 +92,7 @@ function OutcomesTable({ event, live }: { event: EventAnalysis; live: boolean })
   );
 }
 
-function OutcomeRow({ o, unit, live }: { o: EventOutcome; unit: string; live: boolean }) {
+function OutcomeRow({ o, unit, live, ladder }: { o: EventOutcome; unit: string; live: boolean; ladder: boolean }) {
   const read = o.mappedBy ? MAPPED_BY_TEXT[o.mappedBy] + (o.suffix === "irregular" ? "; irregular ticker suffix" : "") : "not mapped";
   return (
     <tr className="border-t border-border align-top">
@@ -95,12 +101,12 @@ function OutcomeRow({ o, unit, live }: { o: EventOutcome; unit: string; live: bo
         <span className="block font-mono text-[11px] text-ink-muted">{o.ticker}</span>
         <span className="block text-[11px] text-ink-muted">{read}</span>
       </td>
-      <td className="whitespace-nowrap py-1.5 pr-3 text-right">{o.value === null ? "—" : formatExpected(o.value, unit, 0)}</td>
+      {!ladder && <td className="whitespace-nowrap py-1.5 pr-3 text-right">{o.value === null ? "—" : formatExpected(o.value, unit, 0)}</td>}
       <td className="py-1.5 pr-3 text-right">
         <span className="block whitespace-nowrap">{o.p === null ? "—" : formatProbability(o.p, 1)}</span>
         {o.rule !== null && <span className="block text-[11px] text-ink-muted">{RULE_TEXT[o.rule]}</span>}
       </td>
-      <td className="whitespace-nowrap py-1.5 pr-3 text-right">{o.weight === null ? "—" : formatProbability(o.weight, 1)}</td>
+      {!ladder && <td className="whitespace-nowrap py-1.5 pr-3 text-right">{o.weight === null ? "—" : formatProbability(o.weight, 1)}</td>}
       <td className="whitespace-nowrap py-1.5 pr-3 text-right">
         {live ? `${formatCents(o.bid)} / ${formatCents(o.ask)}` : o.result ? o.result.toUpperCase() : "—"}
       </td>
@@ -126,11 +132,16 @@ export function EventPanel({ event }: { event: EventAnalysis }) {
           <Notice title={`No ${event.label} for this event`} message={unmapped} />
         </div>
       )}
+      {event.ladder?.excluded != null && (
+        <div className="mt-4">
+          <Notice tone="info" title="Left out of the study" message={`${event.ladder.excluded} Its Kalshi prices are below, without an expected value or a stock comparison.`} />
+        </div>
+      )}
       {event.decided && (
         <div className="mt-4">
           <Notice
             tone="info"
-            title={`Event settled: ${event.decided.label}`}
+            title={`Event settled: ${event.ladder ? `Kalshi counted the monthly CPI change as ${event.decided.label}` : event.decided.label}`}
             message="Trading has ended. The figures below are the last ones before the first outcome closed, not live quotes."
           />
         </div>
@@ -172,7 +183,7 @@ export function EventPanel({ event }: { event: EventAnalysis }) {
         <OutcomesTable event={event} live={live} />
       </div>
       <p className="mt-3 text-xs text-ink-muted">
-        {definitionText(event)} Weight is p / Σp. Changes compare with the hourly value at or before 1 and 24 hours ago, across the
+        {definitionText(event)} {!event.ladder && "Weight is p / Σp. "}Changes compare with the hourly value at or before 1 and 24 hours ago, across the
         same open outcomes.
       </p>
     </Card>

@@ -48,11 +48,11 @@ describe("eventCandidate: one test per event", () => {
   });
 
   it("tests any other event on its outcome with the highest lifetime volume, ties to the first ticker", () => {
-    const markets = [market("KXCPI-26OCT-T0.2", "KXCPI-26OCT", { volume: "120.00" }), market("KXCPI-26OCT-T0.3", "KXCPI-26OCT", { volume: "950.00", label: "Above 0.3%" }), market("KXCPI-26OCT-T0.4", "KXCPI-26OCT", { volume: "950.00" })];
-    const r = c.eventCandidate({ ticker: "KXCPI-26OCT", series: "KXCPI", title: "CPI in October", markets }, false, NOW);
-    expect(r.ok && r.data).toMatchObject({ ticker: "KXCPI-26OCT-T0.3", kind: "market", label: "Above 0.3%", picked: { outcomes: 3, open: 3 } });
+    const markets = [market("KXU3-26OCT-T0.2", "KXU3-26OCT", { volume: "120.00" }), market("KXU3-26OCT-T0.3", "KXU3-26OCT", { volume: "950.00", label: "Above 0.3%" }), market("KXU3-26OCT-T0.4", "KXU3-26OCT", { volume: "950.00" })];
+    const r = c.eventCandidate({ ticker: "KXU3-26OCT", series: "KXU3", title: "Unemployment in October", markets }, false, NOW);
+    expect(r.ok && r.data).toMatchObject({ ticker: "KXU3-26OCT-T0.3", kind: "market", label: "Above 0.3%", picked: { outcomes: 3, open: 3 } });
     // Kalshi's older integer field counts when the fixed-point one is missing.
-    expect(c.pickOutcome([markets[0], { ...markets[1], ticker: "KXCPI-26OCT-OLD", volume_fp: undefined, volume: 5_000 }]).ticker).toBe("KXCPI-26OCT-OLD");
+    expect(c.pickOutcome([markets[0], { ...markets[1], ticker: "KXU3-26OCT-OLD", volume_fp: undefined, volume: 5_000 }]).ticker).toBe("KXU3-26OCT-OLD");
   });
 
   it("picks among an open event's open outcomes only, even when a closed one traded more", () => {
@@ -85,15 +85,38 @@ describe("eventCandidate: one test per event", () => {
   });
 
   it("ends a market's window at its close only with the store on, as its page does", () => {
-    const m = market("KXCPI-25SEP", "KXCPI-25SEP", { close: Date.UTC(2025, 9, 1) });
-    const on = c.eventCandidate({ ticker: "KXCPI-25SEP", series: "KXCPI", title: "CPI", markets: [m] }, true, NOW, true);
-    const off = c.eventCandidate({ ticker: "KXCPI-25SEP", series: "KXCPI", title: "CPI", markets: [m] }, true, NOW, false);
+    const m = market("KXU3-25SEP", "KXU3-25SEP", { close: Date.UTC(2025, 9, 1) });
+    const on = c.eventCandidate({ ticker: "KXU3-25SEP", series: "KXU3", title: "Unemployment", markets: [m] }, true, NOW, true);
+    const off = c.eventCandidate({ ticker: "KXU3-25SEP", series: "KXU3", title: "Unemployment", markets: [m] }, true, NOW, false);
     expect(on.ok && on.data.end).toBe(Date.UTC(2025, 9, 1));
     expect(off.ok && off.data.end).toBeNull();
   });
 
   it("can't test an event with no markets", () => {
     expect(c.eventCandidate({ ticker: "KXX-1", series: "KXX", title: "X", markets: [] }, false, NOW).ok).toBe(false);
+  });
+});
+
+describe("CPI events", () => {
+  const cpi = (event: string, strikes: number) =>
+    Array.from({ length: strikes }, (_, i) => market(`${event}-T0.${i}`, event, { label: `Above 0.${i}%`, close: Date.UTC(2026, 11, 10, 18) }));
+
+  it("are tested as a whole event, on their expected value", () => {
+    const r = c.eventCandidate({ ticker: "KXCPI-26NOV", series: "KXCPI", title: "CPI in November", markets: cpi("KXCPI-26NOV", 6) }, false, NOW);
+    expect(r.ok && r.data).toMatchObject({ ticker: "KXCPI-26NOV", kind: "event" });
+  });
+
+  it("end at the release even if Kalshi closes them later, so the scan never reads the number itself", () => {
+    const r = c.eventCandidate({ ticker: "KXCPI-26NOV", series: "KXCPI", title: "CPI in November", markets: cpi("KXCPI-26NOV", 6) }, true, Date.UTC(2026, 11, 11), true);
+    // Dec 10, 8:30 AM EST, though the markets close at 1 PM.
+    expect(r.ok && r.data.end).toBe(Date.UTC(2026, 11, 10, 13, 30));
+  });
+
+  it("are skipped with the reason when the rules leave them out", () => {
+    const short = c.eventCandidate({ ticker: "CPI-22FEB", series: "KXCPI", title: "CPI", markets: cpi("CPI-22FEB", 4) }, true, NOW);
+    expect(short.ok ? null : short.error).toMatchObject({ code: "left_out", message: expect.stringContaining("only 4 strikes") });
+    const shutdown = c.eventCandidate({ ticker: "KXCPI-25OCT", series: "KXCPI", title: "CPI", markets: cpi("KXCPI-25OCT", 6) }, true, NOW);
+    expect(shutdown.ok ? null : shutdown.error).toMatchObject({ code: "left_out" });
   });
 });
 
@@ -105,15 +128,15 @@ describe("seriesCandidates", () => {
       calls.push(`${url.pathname} ${url.searchParams.get("series_ticker")} ${url.searchParams.get("status")}`);
       return Response.json({
         events: [
-          { event_ticker: "KXCPI-26NOV", series_ticker: "KXCPI", title: "CPI in November", markets: [market("KXCPI-26NOV-T0.3", "KXCPI-26NOV", { close: Date.UTC(2026, 11, 10) })] },
-          { event_ticker: "KXCPI-26OCT", series_ticker: "KXCPI", title: "CPI in October", markets: [market("KXCPI-26OCT-T0.2", "KXCPI-26OCT", { close: Date.UTC(2026, 10, 12), volume: "3.00" }), market("KXCPI-26OCT-T0.3", "KXCPI-26OCT", { close: Date.UTC(2026, 10, 12), volume: "9.00" })] },
+          { event_ticker: "KXU3-26NOV", series_ticker: "KXU3", title: "Unemployment in November", markets: [market("KXU3-26NOV-T0.3", "KXU3-26NOV", { close: Date.UTC(2026, 11, 10) })] },
+          { event_ticker: "KXU3-26OCT", series_ticker: "KXU3", title: "Unemployment in October", markets: [market("KXU3-26OCT-T0.2", "KXU3-26OCT", { close: Date.UTC(2026, 10, 12), volume: "3.00" }), market("KXU3-26OCT-T0.3", "KXU3-26OCT", { close: Date.UTC(2026, 10, 12), volume: "9.00" })] },
         ],
         cursor: "",
       });
     });
-    const list = await c.seriesCandidates("KXCPI", { settled: false }, NOW);
-    expect(calls).toEqual(["/trade-api/v2/events KXCPI open"]);
-    expect(list.ok && list.data.candidates.map((x) => x.ticker)).toEqual(["KXCPI-26NOV-T0.3", "KXCPI-26OCT-T0.3"]);
+    const list = await c.seriesCandidates("KXU3", { settled: false }, NOW);
+    expect(calls).toEqual(["/trade-api/v2/events KXU3 open"]);
+    expect(list.ok && list.data.candidates.map((x) => x.ticker)).toEqual(["KXU3-26NOV-T0.3", "KXU3-26OCT-T0.3"]);
     expect(list.ok && list.data.truncated).toBe(false);
   });
 });

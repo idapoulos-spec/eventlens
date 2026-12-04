@@ -212,7 +212,8 @@ function EmptyState() {
         Market tickers appear in Kalshi market URLs and look like{" "}
         <span className="font-mono break-all text-ink">KXFEDDECISION-26OCT-H25</span>. A Fed decision event ticker, such as{" "}
         <span className="font-mono break-all text-ink">KXFEDDECISION-26OCT</span>, analyzes the whole meeting at once: the
-        expected rate change across every outcome. Other event and series tickers aren’t supported.
+        expected rate change across every outcome. A monthly CPI event ticker, such as{" "}
+        <span className="font-mono break-all text-ink">KXCPI-26DEC</span>, gives the expected CPI change. Other event and series tickers aren’t supported.
       </p>
       <ul className="mt-6 grid gap-5 sm:grid-cols-3 sm:gap-6">
         {FEATURES.map((f) => (

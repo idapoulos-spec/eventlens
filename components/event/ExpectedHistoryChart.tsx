@@ -14,7 +14,9 @@ const WINDOWS = [7, 30, 90] as const;
 type Days = (typeof WINDOWS)[number];
 
 /** E over time as steps (each hourly value holds until the next), with gaps where it's missing. */
-export function ExpectedHistoryChart({ points, to, unit, label }: { points: ChartPoint[]; to: number; unit: string; label: string }) {
+export function ExpectedHistoryChart({ points, to, unit, label, percent = false }: { points: ChartPoint[]; to: number; unit: string; label: string; percent?: boolean }) {
+  // A ladder's numbers are kept in hundredths of a point and shown as a percentage.
+  const show = (v: number, digits: number) => (percent ? formatSigned(v / 100, 2, "%") : formatSigned(v, digits, ` ${unit}`));
   const [days, setDays] = useState<Days>(90);
   const shown = useMemo(() => windowed(points, to - days * DAY_MS), [points, to, days]);
   const ticks = useMemo(() => timeTicks(shown), [shown]);
@@ -48,7 +50,7 @@ export function ExpectedHistoryChart({ points, to, unit, label }: { points: Char
               axisLine={false}
               width={56}
               domain={["auto", "auto"]}
-              tickFormatter={(v: number) => formatSigned(v, 0, ` ${unit}`)}
+              tickFormatter={(v: number) => show(v, 0)}
             />
             <ReferenceLine y={0} stroke={CHART_COLORS.axis} />
             <Tooltip
@@ -59,7 +61,7 @@ export function ExpectedHistoryChart({ points, to, unit, label }: { points: Char
                 return (
                   <ChartTooltip
                     t={p.t}
-                    rows={[{ color: CHART_COLORS.kalshi, label, value: p.value === null ? "missing" : formatSigned(p.value, 2, ` ${unit}`) }]}
+                    rows={[{ color: CHART_COLORS.kalshi, label, value: p.value === null ? "missing" : show(p.value, 2) }]}
                   />
                 );
               }}

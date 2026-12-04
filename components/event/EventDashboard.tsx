@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
-import { alignSeries, expectedVariable } from "@/lib/analytics";
+import { alignSeries } from "@/lib/analytics";
 import { loadEventAnalysis } from "@/lib/expected/load";
+import { eventVariable } from "@/lib/expected/variable";
 import type { EventAnalysis } from "@/lib/expected/types";
 import { formatDateTime } from "@/lib/format";
 import { eventLongRows, eventResearchRows, lastRows, rowsOverlap, type LongRows } from "@/lib/history/rows";
@@ -19,6 +20,7 @@ import { Card, Notice } from "../ui";
 import { EventPanel, EventTitle } from "./EventPanel";
 import { ExpectedHistoryChart } from "./ExpectedHistoryChart";
 import { OutcomeWeightsChart } from "./OutcomeWeightsChart";
+import { ReportedChances } from "./ReportedChances";
 import { definitionText, MISSING_TEXT, unmappedText } from "./text";
 
 type EventResult = Promise<Result<EventAnalysis>>;
@@ -131,6 +133,7 @@ async function StockSummary({ data, symbol }: { data: StockResult; symbol: strin
 
 /** Why an event has no E to chart, or null if it has one. */
 function noExpected(e: EventAnalysis): string | null {
+  if (e.ladder?.excluded != null) return `Left out of the study: ${e.ladder.excluded}`;
   const unmapped = unmappedText(e);
   if (unmapped) return unmapped;
   if (!e.marks.some((m) => m.value !== null)) {
@@ -172,9 +175,10 @@ async function Comparison({ eventData, stockData, stock }: { eventData: EventRes
         label: upperFirst(event.label),
         changeLabel: "ΔE since start",
         changeUnit: event.unit,
-        levelSuffix: ` ${event.unit}`,
-        levelUnit: event.unit,
+        levelSuffix: event.ladder ? "%" : ` ${event.unit}`,
+        levelUnit: event.ladder ? "%" : event.unit,
         signed: true,
+        ...(event.ladder && { levelScale: 0.01, levelDigits: 2 }),
       }}
       note="E is hourly; each value holds until the next hour, and it's left blank where it's missing rather than carried over. The stock line is flat outside trading hours."
     />,
@@ -193,21 +197,26 @@ async function History({ data }: { data: EventResult }) {
   if (why) return card(<Notice tone="info" title="No expected value" message={why} />);
   const label = upperFirst(e.data.label);
   return card(
-    <ExpectedHistoryChart points={e.data.chart} to={e.data.to} unit={e.data.unit} label={label} />,
-    `${label} (${e.data.unit}), hourly${e.data.window.end === null ? "" : `, to the first close (${formatDateTime(e.data.window.end, { withYear: true })})`}`,
+    <ExpectedHistoryChart points={e.data.chart} to={e.data.to} unit={e.data.unit} label={label} percent={e.data.ladder !== null} />,
+    `${label} (${e.data.ladder ? "%" : e.data.unit}), hourly${e.data.window.end === null ? "" : `, to the first close (${formatDateTime(e.data.window.end, { withYear: true })})`}`,
   );
 }
 
 async function Weights({ data }: { data: EventResult }) {
   const e = await data;
+  const ladder = e.ok && e.data.ladder !== null;
   const card = (content: ReactNode) => (
-    <Card title="Outcome probabilities" subtitle="Each outcome’s share of Σp: the weights behind E">
+    <Card title="Outcome probabilities" subtitle={ladder ? "The chance of each reported monthly CPI change" : "Each outcome’s share of Σp: the weights behind E"}>
       {content}
     </Card>
   );
   if (!e.ok) return card(<Notice title="History unavailable" message="The Kalshi event couldn't be loaded, so there's no history to show." />);
   const why = noExpected(e.data);
   if (why) return card(<Notice tone="info" title="No expected value" message={why} />);
+  if (e.data.ladder) {
+    if (!e.data.ladder.chances) return card(<Notice tone="info" title="No chances right now" message="There’s no expected value at the moment, so there’s nothing to show." />);
+    return card(<ReportedChances chances={e.data.ladder.chances} />);
+  }
   const outcomes = e.data.outcomes.filter((o) => o.value !== null).map((o) => ({ ticker: o.ticker, label: o.label, value: o.value! }));
   return card(<OutcomeWeightsChart points={e.data.weights} outcomes={outcomes} to={e.data.to} unit={e.data.unit} />);
 }
@@ -268,7 +277,7 @@ export async function EventResearch({
         windowEnd={end}
         stockSymbol={s.data.quote.symbol || stock}
         kalshiTicker={kalshi}
-        variable={expectedVariable(event)}
+        variable={eventVariable(event)}
         initialBenchmark={b?.ok ? ok(benchmarkFrom(b.data, Math.min(s.data.research.longStart, asOf - STOCK_HISTORY_MS))) : b}
         long={long}
         opened={event.window.start}
