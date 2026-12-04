@@ -37,6 +37,7 @@ import {
 import { signalJob, type PanelJob, type PanelMessage } from "@/lib/analytics/panel-jobs";
 import type { LongRows } from "@/lib/history/rows";
 import { fromNewYorkInput, newYorkInput, WINDOW_LABEL, WINDOWS, windowPlan, type ResearchView, type WindowChoice, type WindowPlan } from "@/lib/history/window";
+import { isFedDecision } from "@/lib/expected/series";
 import { DEFAULT_BENCHMARK } from "@/lib/market-data/benchmark-series";
 import { formatDate, formatDateTime, formatShortDate, formatSigned, formatTime } from "@/lib/format";
 import type { BenchmarkSeries } from "@/lib/market-data/types";
@@ -284,9 +285,11 @@ export function ResearchPanel({
 
   // The experimental signal's check of its Kalshi-first lead, once the results show one that passes
   // alone (signal.ts), in its own queue: for the longer windows the lead is known only after the main job.
+  // It has only been tested on Fed decisions, so any other market gets a muted panel and no check.
+  const signalTested = isFedDecision(kalshiTicker);
   const signalSpec = useMemo(
-    () => (results && secondaryInput && secondaryKey ? signalJob(secondaryKey, secondaryInput, results) : null),
-    [results, secondaryInput, secondaryKey],
+    () => (signalTested && results && secondaryInput && secondaryKey ? signalJob(secondaryKey, secondaryInput, results) : null),
+    [signalTested, results, secondaryInput, secondaryKey],
   );
   const signalParts = usePanelJobs(signalSpec ? [signalSpec] : []);
   const signalPart = signalSpec ? (signalParts.get(partId("signal_check", signalSpec.key)) as Extract<PanelMessage, { kind: "signal_check" }> | undefined) : undefined;
@@ -381,6 +384,7 @@ export function ResearchPanel({
         detectable: detectablePart?.value ?? null,
         leaveOneOut: looPart?.value ?? null,
         signalCheck: signalCheck ?? null,
+        signalTested,
         sample,
         fewRuns: resolution === "daily" && plan.kind === "loaded" && plan.days < 90,
         longDaily: resolution === "daily" && plan.kind === "long",
@@ -421,9 +425,10 @@ export function ResearchPanel({
           frozenAt,
           threshold,
           signalCheck,
+          signalTested,
         }),
       ),
-    [stockSymbol, variable, choice, resolution, benchmark.active.symbol, unavailable, results, detectableValue, looValue, longDaily, note, sources, windowEnd, windowFrozen, frozenAt, threshold, signalCheck],
+    [stockSymbol, variable, choice, resolution, benchmark.active.symbol, unavailable, results, detectableValue, looValue, longDaily, note, sources, windowEnd, windowFrozen, frozenAt, threshold, signalCheck, signalTested],
   );
 
   function downloadCsv() {
@@ -629,8 +634,17 @@ export function ResearchPanel({
         ))}
 
       <p className="text-xs text-ink-muted">
-        <Term id="correlation">Correlation</Term>, not causation: these figures describe how the two moved in the past. The experimental signal
-        above leans on those patterns, but it is not a prediction or financial advice. Other news can move both at once.
+        {signalTested ? (
+          <>
+            <Term id="correlation">Correlation</Term>, not causation: these figures describe how the two moved in the past. The experimental signal
+            above leans on those patterns, but it is not a prediction or financial advice. Other news can move both at once.
+          </>
+        ) : (
+          <>
+            <Term id="correlation">Correlation</Term>, not causation: these figures describe how the two moved in the past. They are not a
+            prediction or financial advice. Other news can move both at once.
+          </>
+        )}
       </p>
     </div>
   );

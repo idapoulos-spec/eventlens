@@ -30,7 +30,7 @@ import { fmtR, lowerFirst, plural } from "../research/parts";
 import { formatCi, formatP } from "../research/stats";
 import type { CandidateState, ScanSnapshot } from "../scan/scanRunner";
 import { GAUGE_SCALE } from "./gauge";
-import { bottomLineSignal, SCAN_NO_SIGNAL, type BottomLineSignal } from "./signal";
+import { bottomLineSignal, MUTED_SIGNAL, SCAN_NO_SIGNAL, type BottomLineSignal, type MutedSignal } from "./signal";
 import type { SignalCheck } from "@/lib/analytics/signal";
 
 export type BottomLineLevel = EvidenceLevel | ScanLeadLevel | "pending" | "none";
@@ -87,8 +87,10 @@ export interface BottomLine {
   sections: BottomLineSection[];
   /** The "how they moved together" gauge under the answer (beside the lead for a scan); null for a scan with no lead. */
   gauge: BottomLineGauge | null;
-  /** The experimental signal, under the tiles; null for a scan, which has none. */
+  /** The experimental signal, under the tiles; null for a scan, which has none, and where it's muted. */
   signal: BottomLineSignal | null;
+  /** Said in the signal's place on a market it hasn't been tested on. */
+  mutedSignal?: MutedSignal;
   /**
    * Numbers in the text that aren't printed elsewhere on the page as written, because they rescale one
    * that is (a size per 10 pp or 25 bp, a lag's count of hours) or quote the rating's own rules and
@@ -383,6 +385,8 @@ export interface BottomLineInput {
   threshold: number;
   /** The signal's check of its lead: undefined while it's computing (or not needed), null when it couldn't run. */
   signalCheck: SignalCheck | null | undefined;
+  /** False for a market the signal hasn't been tested on: then it's muted, and never decided. */
+  signalTested?: boolean;
 }
 
 export function bottomLine(i: BottomLineInput): BottomLine {
@@ -417,7 +421,7 @@ export function bottomLine(i: BottomLineInput): BottomLine {
       { id: "limits", title: "What this can’t tell you", items: [ANALYSIS_LIMITS] },
     ],
     gauge: gaugeOf(primary, rating.level, false, togetherText(i.stock, subjectOf(i.variable)), derived),
-    signal: bottomLineSignal(i, rating.level, derived),
+    ...(i.signalTested === false ? { signal: null, mutedSignal: MUTED_SIGNAL } : { signal: bottomLineSignal(i, rating.level, derived) }),
     derived,
   };
 }

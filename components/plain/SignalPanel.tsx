@@ -1,5 +1,5 @@
 import { BADGE } from "./badge";
-import { DECIDED_LABEL, SIGNAL_RULES_TITLE, SIGNAL_TITLE, type BottomLineSignal } from "./signal";
+import { DECIDED_LABEL, SIGNAL_RULES_TITLE, SIGNAL_TITLE, type BottomLineSignal, type MutedSignal } from "./signal";
 
 // The experimental signal inside the bottom-line card, in the spirit of a score card: the label and
 // its evidence level, the reason, four chips, how it's decided, the full rules (folded), and the
@@ -8,6 +8,16 @@ import { DECIDED_LABEL, SIGNAL_RULES_TITLE, SIGNAL_TITLE, type BottomLineSignal 
 // out. Its words aren't marked as glossary terms, so every marker stays where it was.
 
 const FOLD = "cursor-pointer py-1 text-sm text-ink-secondary hover:text-ink";
+
+/** The panel on a market the signal hasn't been tested on: quieter than a signal, and nothing to read as one. */
+export function MutedSignalPanel({ muted }: { muted: MutedSignal }) {
+  return (
+    <div role="group" aria-label={SIGNAL_TITLE} className="mt-4 min-w-0 rounded-lg border border-dashed border-border p-4 text-ink-secondary">
+      <p className="text-sm">{muted.text}</p>
+      <p className="mt-1.5 text-xs">{muted.disclaimer}</p>
+    </div>
+  );
+}
 
 export function SignalPanel({ signal }: { signal: BottomLineSignal }) {
   const lean = signal.label === "buy" || signal.label === "sell";

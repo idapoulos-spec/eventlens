@@ -87,6 +87,8 @@ export interface AnalysisReportInput {
   leaveOneOut: LeaveOneOut | null;
   /** The experimental signal's check of its lead (null when it wasn't needed or couldn't run). */
   signalCheck: SignalCheck | null;
+  /** False for a market the signal hasn't been tested on: the report says so in its place. */
+  signalTested?: boolean;
   sample: ModelSample;
   /** 30-day daily: the detectable size was validated as unreliable. */
   fewRuns: boolean;
@@ -610,11 +612,15 @@ export function reproducibilitySection(frozenAt: number | null, extra: string[] 
   };
 }
 
-export function caveatsSection(lines: string[]): Section {
+const CAUSATION = "Correlation, not causation: these figures describe how the two moved in the past. The experimental signal above leans on those patterns, but it is not a prediction or financial advice. Other news can move both at once.";
+const CAUSATION_MUTED = "Correlation, not causation: these figures describe how the two moved in the past. They are not a prediction or financial advice. Other news can move both at once.";
+
+/** `muted`: the report has no signal (it hasn't been tested on this market), so the caveat doesn't mention one. */
+export function caveatsSection(lines: string[], { muted = false }: { muted?: boolean } = {}): Section {
   return {
     id: "caveats",
     title: "Caveats",
-    blocks: [{ kind: "list", items: [...lines, "Correlation, not causation: these figures describe how the two moved in the past. The experimental signal above leans on those patterns, but it is not a prediction or financial advice. Other news can move both at once."] }, p(DISCLAIMER)],
+    blocks: [{ kind: "list", items: [...lines, muted ? CAUSATION_MUTED : CAUSATION] }, p(DISCLAIMER)],
   };
 }
 
@@ -636,10 +642,13 @@ export function analysisReport(i: AnalysisReportInput): Report {
       methods(i),
       ...results(i),
       reproducibilitySection(i.frozenAt),
-      caveatsSection([
-        sign,
-        "Only the primary test is a confirmatory question; everything else is exploratory and corrected only within its own chart. Switching window, resolution, or benchmark until something looks significant isn’t corrected for.",
-      ]),
+      caveatsSection(
+        [
+          sign,
+          "Only the primary test is a confirmatory question; everything else is exploratory and corrected only within its own chart. Switching window, resolution, or benchmark until something looks significant isn’t corrected for.",
+        ],
+        { muted: i.signalTested === false },
+      ),
       termsSection(),
     ],
     footer: { version: i.version, commit: i.commit, link: i.link, generatedAt: i.generatedAt },

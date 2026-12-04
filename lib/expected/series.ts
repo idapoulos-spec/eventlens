@@ -27,6 +27,12 @@ export const FED_DECISION: ExpectedSeries = {
 
 const SERIES: ExpectedSeries[] = [FED_DECISION];
 
+/**
+ * A Fed decision event or one of its markets, legacy tickers included. The experimental signal has
+ * only been tested on these, so every other ticker gets a muted signal panel.
+ */
+export const isFedDecision = (ticker: string) => /^(KX)?FEDDECISION-/.test(ticker);
+
 /** The series whose events this ticker names, or null if it isn't a supported event ticker. */
 export function supportedEvent(ticker: string): ExpectedSeries | null {
   return SERIES.find((s) => s.events.test(ticker)) ?? null;

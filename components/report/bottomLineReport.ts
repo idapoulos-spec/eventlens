@@ -68,6 +68,7 @@ export function bottomLineSection(summary: BottomLine, { method }: { method: boo
   if (!leadGauge) blocks.push(...gaugeBlocks(summary.gauge));
   if (summary.tiles.length > 0) blocks.push({ kind: "list", items: summary.tiles.map(tileText) });
   if (summary.signal) blocks.push(...signalBlocks(summary.signal));
+  if (summary.mutedSignal) blocks.push({ kind: "heading", text: SIGNAL_TITLE }, { kind: "paragraph", text: summary.mutedSignal.text }, { kind: "paragraph", text: summary.mutedSignal.disclaimer });
   for (const s of summary.sections) {
     if (s.id === "limits") continue;
     blocks.push({ kind: "heading", text: s.title });

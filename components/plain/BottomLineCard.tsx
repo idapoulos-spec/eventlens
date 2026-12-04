@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { BADGE } from "./badge";
 import { GaugeDrawing } from "./GaugeDrawing";
-import { SignalPanel } from "./SignalPanel";
+import { MutedSignalPanel, SignalPanel } from "./SignalPanel";
 import { GLOSSARY } from "./glossary";
 import { LEVEL_LABEL, METER_STEP, RATING_METHOD, type BottomLine, type BottomLineGauge, type BottomLineLevel, type BottomLineSection } from "./summary";
 import { markTerms } from "./Term";
@@ -202,6 +202,7 @@ export function BottomLineCard({ summary }: { summary: BottomLine }) {
       <Gauge gauge={summary.gauge} />
       <Tiles summary={summary} nodes={nodes} surface="bg-surface-raised" />
       {summary.signal && <SignalPanel signal={summary.signal} />}
+      {summary.mutedSignal && <MutedSignalPanel muted={summary.mutedSignal} />}
       <Folds summary={summary} nodes={nodes} />
       <Limits summary={summary} />
     </section>
