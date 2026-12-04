@@ -1,6 +1,7 @@
 import { MAPPED_BY_TEXT } from "@/lib/expected/mapping";
 import type { EventAnalysis, EventOutcome, ExpectedChange } from "@/lib/expected/types";
 import { formatCents, formatDateTime, formatProbability } from "@/lib/format";
+import { Marked } from "../plain/Term";
 import { Card, Delta, Notice, Stat } from "../ui";
 import { definitionText, formatExpected, formatLevel, MISSING_TEXT, RULE_TEXT, unmappedText } from "./text";
 
@@ -183,8 +184,9 @@ export function EventPanel({ event }: { event: EventAnalysis }) {
         <OutcomesTable event={event} live={live} />
       </div>
       <p className="mt-3 text-xs text-ink-muted">
-        {definitionText(event)} {!event.ladder && "Weight is p / Σp. "}Changes compare with the hourly value at or before 1 and 24 hours ago, across the
-        same open outcomes.
+        <Marked
+          text={`${definitionText(event)} ${event.ladder ? "" : "Weight is p / Σp. "}Changes compare with the hourly value at or before 1 and 24 hours ago, across the same open outcomes.`}
+        />
       </p>
     </Card>
   );

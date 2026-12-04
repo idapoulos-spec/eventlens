@@ -218,6 +218,9 @@ describe("the scan's results markup is unchanged", () => {
     const html = renderToStaticMarkup(<ScanResults run={run} {...settings} />);
     expect(html).toContain("Exploratory leads, not findings.");
     expect(html).toMatch(/Prices in /);
+    // The banner's terms are marked; the pin reads them back as text.
+    const banner = html.slice(html.indexOf("Exploratory leads, not findings."), html.indexOf("The corrections cover this scan only."));
+    expect([...banner.matchAll(TERM_MARKER)].map((m) => m[1])).toEqual(["p", "Holm", "|r|"]);
     expect(sha(pinnedMarkup(withoutTimings(html)))).toBe("676ca7961e1a7870");
     run.dispose();
   });

@@ -92,6 +92,11 @@ export function markTerms(texts: string[], entries: GlossaryEntry[] = GLOSSARY):
   });
 }
 
+/** One text with its terms marked: for server components, which can't call markTerms themselves. */
+export function Marked({ text }: { text: string }) {
+  return <>{markTerms([text])[0]}</>;
+}
+
 export function Term({ id, children }: { id: TermId; children: ReactNode }) {
   const [state, dispatch] = useReducer(termReducer, TERM_CLOSED);
   const root = useRef<HTMLSpanElement>(null);

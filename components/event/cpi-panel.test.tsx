@@ -64,6 +64,13 @@ describe("a CPI event's panel", () => {
     expect(t).toContain("Their direction is less certain.");
   });
 
+  it("marks its terms, as the cards do: each once, with the text around them unchanged", () => {
+    const marks = (e: EventAnalysis) => [...renderToStaticMarkup(<EventPanel event={e} />).matchAll(/<span data-term=""[^>]*><button[^>]*>([^<]*)</g)].map((m) => m[1]);
+    expect(marks(event())).toEqual(["bp"]);
+    expect(marks(event({ ladder: null, label: "the expected rate change" }))).toEqual(["expected rate change", "bp"]);
+    expect(text(event())).toContain("Changes are in basis points: 1 bp is 0.01 percentage points. Changes compare with the hourly value");
+  });
+
   it("says why an event is left out, and still lists its prices", () => {
     const t = text(event({ ladder: { excluded: "It has only 4 strikes, too few for an expected value.", chances: null }, current: null }));
     expect(t).toContain("Left out of the study");
