@@ -2,6 +2,8 @@
 // stock data was loaded for CPI. An event left out still shows its Kalshi prices. Pure.
 
 import { timeZoneOffsetMs } from "@/lib/market-data/session";
+import { mapLadder, type LadderContract } from "./ladder";
+import type { EventMapping } from "./mapping";
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -42,3 +44,42 @@ export function coverageOf(marks: { t: number; value: number | null }[], opened:
 }
 
 export const enoughCoverage = ({ valid, hours }: Coverage) => hours > 0 && valid / hours >= CPI_RULES.minCoverage;
+
+// ---- In the app: values in hundredths of a point, like the Fed's ----
+
+/** CPI's tick in the series' unit (bp). */
+export const CPI_TICK_BP = 10;
+
+/** An event's strikes in bp, lowest first (mapLadder reads them in points). */
+export function mapCpi(contracts: LadderContract[]): EventMapping {
+  const mapping = mapLadder(contracts);
+  return { ...mapping, outcomes: mapping.outcomes.map((o) => ({ ...o, value: Math.round(o.value * 100) })) };
+}
+
+/** A CPI change in bp as it's reported: "0.3%", "−0.1%". */
+export const cpiText = (bp: number) => `${(bp / 100).toFixed(1)}%`.replace("-", "−");
+
+/** Why an event is left out before any of its history is read, or null. */
+export function listedExclusion(event: string, strikes: number): string | null {
+  if (strikes < CPI_RULES.minStrikes) return `It has only ${strikes} ${strikes === 1 ? "strike" : "strikes"}, too few for an expected value.`;
+  if (CPI_SHUTDOWN.has(event)) return "It’s one of the 2025 shutdown’s months: BLS never published October’s CPI, and November’s was the next release.";
+  return null;
+}
+
+/** Why an event with this coverage is left out, or null. */
+export const coverageExclusion = (c: Coverage) =>
+  enoughCoverage(c)
+    ? null
+    : c.hours === 0
+      ? "It has no trading hours yet."
+      : `Only ${Math.floor((100 * c.valid) / c.hours)}% of its trading hours have an expected value, and at least ${CPI_RULES.minCoverage * 100}% is needed.`;
+
+/** The number an event settled on, from each strike's result: "0.3%"; null until every strike has settled. */
+export function reportedNumber(strikes: { value: number; result: string | null }[]): string | null {
+  const sorted = [...strikes].sort((a, b) => a.value - b.value);
+  if (sorted.length === 0 || sorted.some((s) => s.result !== "yes" && s.result !== "no")) return null;
+  const yes = sorted.filter((s) => s.result === "yes");
+  if (yes.length === 0) return `${cpiText(sorted[0].value)} or less`;
+  const top = yes[yes.length - 1].value;
+  return top === sorted[sorted.length - 1].value ? `above ${cpiText(top)}` : cpiText(top + CPI_TICK_BP);
+}

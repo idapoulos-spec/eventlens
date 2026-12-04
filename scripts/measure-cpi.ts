@@ -10,7 +10,7 @@
 import { createKalshiApi } from "@/lib/collect/kalshi/api";
 import { discoverMarkets, type DiscoveredMarket } from "@/lib/collect/kalshi/discover";
 import { splitWindows, targetRange } from "@/lib/collect/kalshi/ranges";
-import { coverageOf, CPI_RULES, CPI_SHUTDOWN, CPI_TICK, enoughCoverage, isTradingHour } from "@/lib/expected/cpi";
+import { coverageOf, CPI_RULES, CPI_SHUTDOWN, CPI_TICK, enoughCoverage, isTradingHour, reportedNumber } from "@/lib/expected/cpi";
 import { expectedAt, hourlyMarks, Outcome } from "@/lib/expected/engine";
 import { plainRepair, weightedRepair } from "@/lib/expected/isotonic";
 import { ladderAt, mapLadder, type LadderContract, type LadderMark, type Repair } from "@/lib/expected/ladder";
@@ -34,7 +34,8 @@ const median = (xs: number[]) => {
   const s = [...xs].sort((a, b) => a - b);
   return s.length === 0 ? NaN : (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2;
 };
-const pct = (a: number, b: number) => (b === 0 ? "—" : `${((100 * a) / b).toFixed(0)}%`);
+/** Rounded down, so a share just short of the minimum never reads as enough. */
+const pct = (a: number, b: number) => (b === 0 ? "—" : `${Math.floor((100 * a) / b)}%`);
 
 const api = createKalshiApi();
 const item = (key: string): WatchItem => ({ id: 0, kind: "kalshi_series", key, intervals: ["60"], active: true, note: null, addedAt: 0, updatedAt: 0 });
@@ -89,6 +90,9 @@ async function main() {
   const rows: string[] = [];
   const exactRows: string[] = [];
   const jumpRows: string[] = [];
+  // Added after the first run: each expected value in the last hour, against the number CPI came out at.
+  const last = { ladder: [] as number[], exact: [] as number[] };
+  const sums: number[] = [];
   const totals: Record<Method, number> = { drop: 0, plain: 0, weighted: 0 };
   const kept: Record<Method, number> = { drop: 0, plain: 0, weighted: 0 };
   let hoursTotal = 0;
@@ -139,6 +143,11 @@ async function main() {
     };
     jumpRows.push(`| ${ticker} | ${counts("drop")} | ${counts("weighted")} |`);
 
+    const text = reportedNumber(mapping.outcomes.map((o) => ({ value: Math.round(o.value * 100), result: byTicker.get(o.ticker)!.raw.result ?? null })));
+    const reported = text === null ? null : Number(text.replace("−", "-").replace(/[^-\d.]/g, ""));
+    const final = by.drop[by.drop.length - 1].value;
+    if (reported !== null && final !== null) last.ladder.push(final - reported);
+
     const exact = exactEvents.get(ticker.replace("KXCPI", "KXECONSTATCPI"));
     if (!exact) continue;
     const exactOutcomes: Outcome[] = [];
@@ -148,6 +157,9 @@ async function main() {
       exactOutcomes.push(await outcome(m, Number(value[1]), m.closeTime ?? Infinity));
     }
     const exactMarks = expectedAt(exactOutcomes, marks);
+    const exactFinal = exactMarks[exactMarks.length - 1].value;
+    if (reported !== null && exactFinal !== null) last.exact.push(exactFinal - reported);
+    for (const m of exactMarks) if (m.value !== null) sums.push(m.sumP!);
     const eventGaps = { normal: [] as number[], plain: [] as number[], weighted: [] as number[] };
     marks.forEach((t, i) => {
       const e = exactMarks[i].value;
@@ -173,6 +185,9 @@ async function main() {
   console.log("\n## Gap to the exact-value markets (median, points)\n\n| Event | Normal hours | Gap | Out-of-order hours | Gap, plain | Gap, weighted |\n| --- | --- | --- | --- | --- | --- |");
   console.log(exactRows.join("\n"));
   console.log(`| **All** | ${gaps.normal.length} | ${median(gaps.normal).toFixed(4)} | ${gaps.weighted.length} | ${median(gaps.plain).toFixed(4)} | ${median(gaps.weighted).toFixed(4)} |`);
+  const mean = (xs: number[]) => (xs.reduce((s, x) => s + x, 0) / xs.length).toFixed(3);
+  console.log(`\nLast hour minus the reported number (mean): ladder ${mean(last.ladder)} over ${last.ladder.length} events, exact-value ${mean(last.exact)} over ${last.exact.length}`);
+  console.log(`Exact-value chances add up to (median): ${median(sums).toFixed(2)}`);
   const rate = ([a, b]: number[]) => a / b;
   console.log(`\nHourly jumps of ${HOURLY_JUMP} or more: normal ${jumps.normal.join(" of ")}, plain ${jumps.plain.join(" of ")}, weighted ${jumps.weighted.join(" of ")}`);
   console.log("\n## Jumps per event\n\n| Event | Drop: hourly | Drop: daily | Weighted: hourly | Weighted: daily |\n| --- | --- | --- | --- | --- |");
