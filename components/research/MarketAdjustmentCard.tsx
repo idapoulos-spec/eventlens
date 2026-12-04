@@ -132,8 +132,8 @@ export function MarketAdjustmentCard({ stockSymbol, benchmark, isSelf, market, r
         removes the part of the move {stockSymbol} shares with the market, which may be the very effect being studied: what’s
         left is how {stockSymbol} moved differently from {bench}. A benchmark that holds {stockSymbol} (as broad and sector ETFs
         often do) also absorbs part of its own move.{resolution === "hourly" && " Hourly beta uses trading hours only; daily beta includes overnight moves."}{" "}
-        {variable.text.sign} Trying several windows, resolutions, or benchmarks raises the odds
-        that one result looks significant by chance.
+        {variable.text.sign} Trying several windows, resolutions, or benchmarks raises the chance
+        that one result looks significant by luck.
       </p>
     </Card>
   );
