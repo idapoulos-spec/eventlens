@@ -50,6 +50,16 @@ export const JUMP_RULES = {
   quietWindow: 5,
 } as const;
 
+/**
+ * Section 7's results, measured on 2026-12-07 from Kalshi data only: both repairs missed their bars, so
+ * out-of-order hours are dropped; jumps are 2 thousand jobs hourly (4.7% of hourly changes) and 20
+ * thousand daily (36 of 40 events keep 10 quiet days).
+ */
+export const PAYROLLS_CHOICES = {
+  outOfOrder: "drop",
+  jumps: { hourly: 2, daily: 20 },
+} as const;
+
 // ---- Reading the strikes ----
 
 /** A jobs market's contract text, and once it settles, the number BLS reported. */

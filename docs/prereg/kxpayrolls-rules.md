@@ -1,6 +1,6 @@
 # Rules for the monthly jobs events (KXPAYROLLS)
 
-**Status.** Written on 2026-12-07, before any stock price was loaded for payrolls. `scripts/measure-payrolls.ts` had run only its worked example (section 1). The rules don't change after this commit. Results go in section 7, in a later commit, and anything added after them is marked with its date.
+**Status.** Sections 1 to 6 were written on 2026-12-07 (ab00a93), before any stock price was loaded for payrolls. `scripts/measure-payrolls.ts` had run only its worked example (section 1). The rules haven't changed since. Section 7 has the results, measured the same day, and the one thing added after them is marked with its date.
 
 **What had been seen.** Only Kalshi data:
 - **Every event's market details:** strikes, labels, titles and rules text, and open, close and settlement times.
@@ -175,4 +175,241 @@ So the exact-value check that CPI had can't be done.
 
 ## 7. Results
 
-Not yet measured.
+Measured on 2026-12-07 with `scripts/measure-payrolls.ts`, from Kalshi data only (570 requests). No stock price had been loaded for payrolls.
+
+**The choices:**
+- **Out-of-order hours are dropped.** Both repairs missed bars 2 and 3.
+- **Jumps are 2 thousand jobs hourly and 20 thousand daily.**
+- **40 of the 42 finished events are studied.** PROLLS-23OCT and PROLLS-23NOV have too little coverage. The 3 shutdown months were left out before any history was read.
+
+### Drop or repair
+
+Jumps are compared at section 5's sizes. Outside out-of-order hours, there were 419 hourly jumps in 8,972 hourly changes and 39 daily jumps in 1,391 daily ones.
+
+| Repair | Hourly changes touching a repaired hour (bar 1: at least 100) | Hourly jumps there | Ratio (bar 2: at most 2×) | Daily changes with a repaired end (at least 30) | Daily jumps there | Ratio (bar 3: at most 2×) | Qualifies |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Plain | 442, met | 94 | 4.55×, missed | 90 | 29 | 11.49×, missed | no |
+| Weighted | 442, met | 81 | 3.92×, missed | 90 | 22 | 8.72×, missed | no |
+
+Neither repair was close: about 1 in 5 hourly changes next to a repaired hour was a jump, against 1 in 21 elsewhere. As for CPI, the likeliest reason is noisy quotes, but that wasn't tested.
+
+### Jump sizes
+
+These use the drop series of the 40 events with at least 50% coverage under drop.
+
+| Hourly size (thousands) | 0.5 | 1 | **2** | 3 | 5 |
+| --- | --- | --- | --- | --- | --- |
+| Jumps, of 8,798 hourly changes | 1,492 | 861 | 412 | 250 | 129 |
+| Share (at most 5%) | 17.0% | 9.8% | **4.7%** | 2.8% | 1.5% |
+| Median per event | 32.5 | 17 | 7 | 4 | 2 |
+
+| Daily size (thousands) | 2 | 3 | 5 | 10 | **20** |
+| --- | --- | --- | --- | --- | --- |
+| Events with at least 10 quiet days (at least 3 in 4) | 12 of 40 | 14 of 40 | 20 of 40 | 26 of 40 | **36 of 40** |
+| Median quiet days | 4 | 4.5 | 9.5 | 18 | 22 |
+| Median daily jumps per event | 12.5 | 8 | 5 | 3 | 1 |
+
+**Daily jumps are rare at 20 thousand.** The 40 events have 39 daily jumps in 1,365 daily changes. 14 events have none, and the median is 1.
+- **Why the size is so large.** 25 of the 30 events before KXPAYROLLS-25DEC opened only 4 to 7 weeks before their release, so they have just 20 to 35 trading days. One jump's 5-day window on either side takes 11 of them.
+- **The scoping report's sizes would have failed.** Its 1 and 5 thousand came from a prototype. At 1 thousand, 9.8% of hourly changes are jumps, and at 5 thousand only half the events keep 10 quiet days.
+
+### Release time
+
+**The script's table matches section 4.**
+- Each of the 46 events closed at a single time.
+- The guard moved one end: KXPAYROLLS-26JAN's, from Kalshi's 10:00 AM close to 8:30 AM on Feb 11, 2026.
+- Every other event closed at 8:25 or 8:29 AM and settled that same day. The exceptions are KXPAYROLLS-25SEP and -25OCT, which settled on Nov 20 and Dec 16, 2025, and KXPAYROLLS-26DEC, which hasn't settled yet.
+
+### Each event
+
+- **Coverage** is the share of trading hours with an expected value under each method. Shares are rounded down, so one just short of 50% never shows as 50%.
+- **Jumps** are under drop, at the sizes above.
+- **Quiet days** are weekdays at 4 PM with no daily jump within 5 days.
+- **Reported** is BLS's number in thousands, as Kalshi settled it.
+- **No hour had only one strike open,** so the rule for that case never applied.
+
+| Event | Strikes | Trading hours | Out of order | Drop | Plain repair | Weighted repair | Hourly jumps (≥ 2) | Daily jumps (≥ 20) | Quiet days | Reported | Included |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| PROLLS-23MAR | 6 | 140 | 3 | 97% | 100% | 100% | 20 of 116 | 1 of 19 | 13 | 236 | yes |
+| PROLLS-23APR | 6 | 140 | 0 | 100% | 100% | 100% | 19 of 120 | 1 of 19 | 8 | 253 | yes |
+| PROLLS-23MAY | 6 | 140 | 2 | 98% | 100% | 100% | 10 of 117 | 1 of 19 | 10 | 339 | yes |
+| PROLLS-23JUN | 6 | 154 | 73 | 50% | 98% | 98% | 5 of 66 | 3 of 9 | 7 | 209 | yes |
+| PROLLS-23JUL | 6 | 294 | 0 | 84% | 84% | 84% | 9 of 211 | 3 of 33 | 20 | 187 | yes |
+| PROLLS-23AUG | 6 | 434 | 30 | 78% | 85% | 85% | 7 of 293 | 0 of 47 | 61 | 187 | yes |
+| PROLLS-23SEP | 6 | 448 | 14 | 80% | 83% | 83% | 16 of 309 | 1 of 48 | 52 | 336 | yes |
+| PROLLS-23OCT | 6 | 448 | 102 | 7% | 30% | 30% | 1 of 30 | 0 of 4 | 63 | 150 | no |
+| PROLLS-23NOV | 7 | 448 | 7 | 37% | 39% | 39% | 6 of 144 | 0 of 22 | 63 | 199 | no |
+| PROLLS-23DECB | 6 | 139 | 2 | 98% | 100% | 100% | 3 of 116 | 0 of 19 | 19 | 216 | yes |
+| PROLLS-24JAN | 7 | 161 | 2 | 98% | 100% | 100% | 7 of 135 | 0 of 20 | 22 | 353 | yes |
+| PAYROLLS-24FEB | 8 | 175 | 0 | 100% | 100% | 100% | 18 of 150 | 1 of 23 | 15 | 275 | yes |
+| PAYROLLS-24MAR | 10 | 210 | 13 | 92% | 98% | 98% | 14 of 164 | 3 of 25 | 17 | 303 | yes |
+| PAYROLLS-24APR | 10 | 210 | 14 | 81% | 88% | 88% | 12 of 143 | 1 of 21 | 23 | 175 | yes |
+| PAYROLLS-24MAY | 8 | 245 | 27 | 66% | 77% | 77% | 4 of 137 | 0 of 20 | 34 | 272 | yes |
+| PAYROLLS-24JUN | 8 | 210 | 7 | 91% | 95% | 95% | 7 of 165 | 1 of 25 | 18 | 206 | yes |
+| PAYROLLS-24JUL | 8 | 210 | 14 | 93% | 100% | 100% | 12 of 168 | 1 of 25 | 20 | 114 | yes |
+| PAYROLLS-24AUG | 7 | 245 | 0 | 96% | 96% | 96% | 13 of 203 | 2 of 32 | 21 | 142 | yes |
+| PAYROLLS-24SEP | 8 | 210 | 0 | 100% | 100% | 100% | 6 of 180 | 0 of 28 | 29 | 254 | yes |
+| PAYROLLS-24OCT | 8 | 210 | 15 | 88% | 95% | 95% | 11 of 156 | 1 of 22 | 22 | 12 | yes |
+| KXPAYROLLS-24NOV | 9 | 217 | 13 | 91% | 97% | 97% | 20 of 166 | 1 of 23 | 19 | 227 | yes |
+| KXPAYROLLS-24DEC | 8 | 245 | 3 | 87% | 88% | 88% | 4 of 182 | 3 of 29 | 7 | 256 | yes |
+| KXPAYROLLS-25JAN | 8 | 210 | 2 | 99% | 100% | 100% | 24 of 177 | 1 of 28 | 22 | 143 | yes |
+| KXPAYROLLS-25FEB | 7 | 210 | 64 | 69% | 100% | 100% | 10 of 125 | 1 of 19 | 22 | 151 | yes |
+| KXPAYROLLS-25MAR | 7 | 210 | 0 | 100% | 100% | 100% | 23 of 180 | 2 of 29 | 14 | 228 | yes |
+| KXPAYROLLS-25APR | 7 | 210 | 0 | 100% | 100% | 100% | 28 of 180 | 4 of 29 | 7 | 177 | yes |
+| KXPAYROLLS-25MAY | 7 | 245 | 0 | 100% | 100% | 100% | 25 of 210 | 1 of 34 | 23 | 139 | yes |
+| KXPAYROLLS-25JUN | 7 | 203 | 1 | 90% | 91% | 91% | 9 of 156 | 1 of 25 | 17 | 147 | yes |
+| KXPAYROLLS-25JUL | 8 | 210 | 0 | 100% | 100% | 100% | 15 of 179 | 1 of 28 | 19 | 73 | yes |
+| KXPAYROLLS-25AUG | 10 | 245 | 0 | 100% | 100% | 100% | 6 of 209 | 1 of 33 | 23 | 22 | yes |
+| KXPAYROLLS-25DEC | 13 | 448 | 1 | 99% | 100% | 100% | 4 of 383 | 0 of 61 | 63 | 50 | yes |
+| KXPAYROLLS-26JAN | 13 | 448 | 2 | 98% | 98% | 98% | 3 of 376 | 0 of 63 | 63 | 130 | yes |
+| KXPAYROLLS-26FEB | 13 | 448 | 7 | 93% | 95% | 95% | 6 of 360 | 0 of 58 | 63 | −92 | yes |
+| KXPAYROLLS-26MAR | 16 | 448 | 3 | 79% | 79% | 79% | 6 of 303 | 0 of 47 | 63 | 178 | yes |
+| KXPAYROLLS-26APR | 19 | 448 | 2 | 91% | 92% | 92% | 7 of 347 | 1 of 55 | 52 | 115 | yes |
+| KXPAYROLLS-26MAY | 17 | 448 | 1 | 93% | 93% | 93% | 3 of 357 | 0 of 53 | 63 | 172 | yes |
+| KXPAYROLLS-26JUN | 15 | 448 | 10 | 83% | 85% | 85% | 4 of 316 | 1 of 48 | 52 | 57 | yes |
+| KXPAYROLLS-26JUL | 13 | 448 | 1 | 90% | 90% | 90% | 7 of 347 | 0 of 52 | 63 | −23 | yes |
+| KXPAYROLLS-26AUG | 19 | 448 | 0 | 64% | 64% | 64% | 3 of 249 | 0 of 37 | 63 | 162 | yes |
+| KXPAYROLLS-26SEP | 13 | 448 | 17 | 87% | 91% | 91% | 4 of 331 | 1 of 46 | 52 | 29 | yes |
+| KXPAYROLLS-26OCT | 13 | 448 | 23 | 94% | 99% | 99% | 1 of 360 | 0 of 57 | 63 | 165 | yes |
+| KXPAYROLLS-26NOV | 19 | 448 | 10 | 93% | 95% | 95% | 7 of 356 | 0 of 57 | 63 | −6 | yes |
+
+Dropping keeps 84% of all trading hours, and either repair would keep 88%. Every method includes the same 40 events.
+
+### The ends: repeating the end gap against CPI's rule
+
+Your sensitivity check, under drop, over the 40 events studied:
+- **Every event's value changes at some hour,** because any chance past an end moves it.
+- **By the jump sizes:** 7 of the 40 events have a median difference of at least 2 thousand (the hourly jump size), and 1 has at least 20 thousand (the daily size). That 1 is PROLLS-23JUL, and the hours behind it had no quote at all (below).
+- **On the 12 events from KXPAYROLLS-25DEC on,** with 13 to 19 strikes and 25-thousand end gaps, the median difference is 0.6 to 2.5 thousand, and the largest is 12.
+- **The largest differences of 49.5 thousand** in older events are hours when no strike was quoted, so every chance came from the silent-strike rules.
+
+| | Hourly jumps (≥ 2) | Daily jumps (≥ 20) | Last hour minus reported: mean | Median | Mean absolute size |
+| --- | --- | --- | --- | --- | --- |
+| Repeated end gap (the rule) | 412 of 8,798 | 39 of 1,365 | −10.5 | −18.8 | 71.4 |
+| CPI's rule | 387 of 8,798 | 35 of 1,365 | −11.3 | −18.3 | 70.8 |
+
+The last-hour figures cover the 34 of the 40 events that have a value in their last hour before the release. The ends hardly change how close that hour came to the reported number. The miss is mostly the surprise itself: KXPAYROLLS-26FEB came in at −92 thousand.
+
+| Event | Hours compared | Median difference | Largest |
+| --- | --- | --- | --- |
+| PROLLS-23MAR | 137 | 2.23 | 49.50 |
+| PROLLS-23APR | 140 | 0.49 | 49.50 |
+| PROLLS-23MAY | 138 | 0.99 | 49.50 |
+| PROLLS-23JUN | 78 | 1.98 | 49.50 |
+| PROLLS-23JUL | 247 | 49.50 | 49.50 |
+| PROLLS-23AUG | 342 | 1.24 | 49.50 |
+| PROLLS-23SEP | 362 | 2.72 | 49.50 |
+| PROLLS-23DECB | 137 | 0.25 | 49.50 |
+| PROLLS-24JAN | 159 | 0.80 | 49.50 |
+| PAYROLLS-24FEB | 175 | 0.43 | 4.70 |
+| PAYROLLS-24MAR | 194 | 1.97 | 49.50 |
+| PAYROLLS-24APR | 171 | 1.82 | 49.50 |
+| PAYROLLS-24MAY | 163 | 2.56 | 49.50 |
+| PAYROLLS-24JUN | 193 | 1.10 | 49.50 |
+| PAYROLLS-24JUL | 196 | 0.72 | 49.50 |
+| PAYROLLS-24AUG | 237 | 0.23 | 49.50 |
+| PAYROLLS-24SEP | 210 | 0.51 | 49.50 |
+| PAYROLLS-24OCT | 185 | 1.84 | 24.50 |
+| KXPAYROLLS-24NOV | 199 | 0.74 | 49.50 |
+| KXPAYROLLS-24DEC | 214 | 0.75 | 49.50 |
+| KXPAYROLLS-25JAN | 208 | 3.03 | 49.50 |
+| KXPAYROLLS-25FEB | 146 | 0.60 | 49.50 |
+| KXPAYROLLS-25MAR | 210 | 1.50 | 49.50 |
+| KXPAYROLLS-25APR | 210 | 0.63 | 49.50 |
+| KXPAYROLLS-25MAY | 245 | 0.75 | 49.50 |
+| KXPAYROLLS-25JUN | 184 | 0.50 | 49.50 |
+| KXPAYROLLS-25JUL | 210 | 0.62 | 49.50 |
+| KXPAYROLLS-25AUG | 245 | 0.38 | 49.50 |
+| KXPAYROLLS-25DEC | 447 | 0.60 | 12.00 |
+| KXPAYROLLS-26JAN | 441 | 0.72 | 1.38 |
+| KXPAYROLLS-26FEB | 420 | 0.84 | 1.68 |
+| KXPAYROLLS-26MAR | 355 | 1.20 | 2.16 |
+| KXPAYROLLS-26APR | 411 | 0.84 | 3.18 |
+| KXPAYROLLS-26MAY | 419 | 0.72 | 2.10 |
+| KXPAYROLLS-26JUN | 372 | 1.32 | 5.94 |
+| KXPAYROLLS-26JUL | 406 | 2.52 | 5.40 |
+| KXPAYROLLS-26AUG | 291 | 2.46 | 3.84 |
+| KXPAYROLLS-26SEP | 391 | 1.92 | 4.32 |
+| KXPAYROLLS-26OCT | 423 | 0.84 | 2.28 |
+| KXPAYROLLS-26NOV | 418 | 1.02 | 3.42 |
+
+### The last hour against the reported number
+
+This is the table's first row. The ladder's last value before the release was on average 10.5 thousand below the reported number, with a median of 18.8 below. Its typical miss was 71 thousand either way.
+
+### KXUSNFP
+
+KXUSNFP covers 3 months, using the same rules under drop.
+
+| KXUSNFP event | KXPAYROLLS event | Hours with both | Median level gap (thousands) |
+| --- | --- | --- | --- |
+| KXUSNFP-26APR03 | KXPAYROLLS-26MAR | 18 | 2.6 |
+| KXUSNFP-26MAY08 | KXPAYROLLS-26APR | 77 | 18.2 |
+| KXUSNFP-26JUN05 | KXPAYROLLS-26MAY | 40 | 9.9 |
+
+| Spans | n | Level gap | Change gap | Same direction | Opposite | No change |
+| --- | --- | --- | --- | --- | --- | --- |
+| Hourly, all | 113 | 14.27 | 0.50 | 28 | 41 | 44 |
+| Hourly, jumps of 2 or more | 2 | 12.86 | 3.43 | 0 | 1 | 1 |
+| Daily, all | 14 | 17.55 | 5.05 | 6 | 8 | 0 |
+| Daily, jumps of 20 or more | 0 | — | — | — | — | — |
+
+**KXUSNFP is too thin to confirm anything.** The two ladders shared only 135 hours, about 14 thousand apart. When both moved, they moved opposite ways slightly more often than the same way. So KXUSNFP offers no check on the jobs ladder's changes, and there's nothing else to check them against.
+
+### Found after the results: hours with no quote at all
+
+**Added on 2026-12-07, after the first run. Not part of the rules, and not adopted.** It's for you to decide.
+
+**What happens.** The quote rules count a strike with no usable quote in 7 days as 0 if it was last at 5¢ or less, or was never quoted, and as 1 if it was last at 95¢ or more. When **no** open strike has a usable quote, every chance comes from those rules, and E says nothing about the market. For example:
+- PROLLS-23JUL's strikes opened on Jun 7, 2023, but had no quote until Jul 8.
+- So for 161 of its 247 trading hours with a value, every chance counted as 0.
+- E read as −49.5 thousand: certain to be at or below the lowest strike, 0.
+
+**How common.** 751 of the 10,532 trading hours with a value (7%), in 28 of the 42 events. Most events have just 1 such hour. Every count above 10 is in 2023 or 2024, except KXPAYROLLS-25JUL (35 hours). KXUSNFP has none.
+
+| Event | Trading hours | With a value | No strike quoted | Some strike never quoted |
+| --- | --- | --- | --- | --- |
+| PROLLS-23MAR | 140 | 137 | 1 | 1 |
+| PROLLS-23APR | 140 | 140 | 2 | 2 |
+| PROLLS-23MAY | 140 | 138 | 1 | 1 |
+| PROLLS-23JUN | 154 | 78 | 7 | 30 |
+| PROLLS-23JUL | 294 | 247 | 161 | 199 |
+| PROLLS-23AUG | 434 | 342 | 154 | 154 |
+| PROLLS-23SEP | 448 | 362 | 85 | 85 |
+| PROLLS-23DECB | 139 | 137 | 1 | 1 |
+| PROLLS-24JAN | 161 | 159 | 1 | 3 |
+| PAYROLLS-24MAR | 210 | 194 | 28 | 28 |
+| PAYROLLS-24APR | 210 | 171 | 9 | 9 |
+| PAYROLLS-24MAY | 245 | 163 | 22 | 22 |
+| PAYROLLS-24JUN | 210 | 193 | 49 | 49 |
+| PAYROLLS-24JUL | 210 | 196 | 1 | 1 |
+| PAYROLLS-24AUG | 245 | 237 | 70 | 70 |
+| PAYROLLS-24SEP | 210 | 210 | 70 | 70 |
+| PAYROLLS-24OCT | 210 | 185 | 32 | 32 |
+| KXPAYROLLS-24NOV | 217 | 199 | 1 | 1 |
+| KXPAYROLLS-24DEC | 245 | 214 | 1 | 1 |
+| KXPAYROLLS-25JAN | 210 | 208 | 1 | 1 |
+| KXPAYROLLS-25FEB | 210 | 146 | 7 | 7 |
+| KXPAYROLLS-25MAR | 210 | 210 | 5 | 5 |
+| KXPAYROLLS-25APR | 210 | 210 | 1 | 1 |
+| KXPAYROLLS-25MAY | 245 | 245 | 3 | 3 |
+| KXPAYROLLS-25JUN | 203 | 184 | 1 | 1 |
+| KXPAYROLLS-25JUL | 210 | 210 | 35 | 35 |
+| KXPAYROLLS-25AUG | 245 | 245 | 1 | 1 |
+| KXPAYROLLS-25DEC | 448 | 447 | 1 | 1 |
+
+"Some strike never quoted" counts hours with a value where at least one strike counted as 0 only because it had never been quoted. It's nearly always the same hours.
+
+**If those hours had no value.** The script's second analysis:
+- **The choices don't change.** Out-of-order hours are still dropped: hourly ratios are 4.21× and 3.64×, and daily ratios 11.42× and 9.04×. The sizes stay 2 and 20 thousand: 4.8% of hourly changes, and 34 of 37 events with 10 quiet days.
+- **37 events would be studied instead of 40.** PROLLS-23JUN, -23JUL and -23AUG would fall short of 50% coverage, at 46%, 29% and 43%.
+- **No event's median difference between the end rules would reach 20 thousand.**
+- **The last hour against the reported number** (31 events): a mean of −17.9, a median of −38.9, and a mean absolute miss of 70.6 under the rule.
+
+**CPI has the same pattern, on a smaller scale.** A Kalshi-only check after these results found 350 of 13,585 trading hours with a value (2.6%) in 27 of CPI's 54 eligible events. Leaving them out changes none of CPI's 42 studied events. CPI's code and rules are unchanged.
+
+### Notes on how this was run
+
+- **Two runs on 2026-12-07.** The second added the check above, and its as-written results matched the first line for line.
+- **Daily rows include holidays.** The app uses the stock's real trading days.
+- **Events still open aren't measured.** That's KXPAYROLLS-26DEC; section 3's rule covers it while it trades.

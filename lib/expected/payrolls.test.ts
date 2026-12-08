@@ -3,7 +3,7 @@ import { CPI_TICK } from "./cpi";
 import { Outcome, type OutcomeCandle } from "./engine";
 import { nonIncreasing, plainRepair } from "./isotonic";
 import { ladderAt, ladderValue } from "./ladder";
-import { enoughPayrollsCoverage, mapPayrolls, mapPayrollsRung, PAYROLLS_TICK, payrollsBuckets, payrollsCoverage, repeatEndGaps, reportedThousands, type PayrollsContract } from "./payrolls";
+import { enoughPayrollsCoverage, JUMP_RULES, mapPayrolls, mapPayrollsRung, PAYROLLS_CHOICES, PAYROLLS_TICK, payrollsBuckets, payrollsCoverage, repeatEndGaps, reportedThousands, type PayrollsContract } from "./payrolls";
 import { closeBeforeRelease } from "./releases";
 
 /** A market as Kalshi words it today (KXPAYROLLS-26NOV-T200000). */
@@ -180,5 +180,13 @@ describe("coverage and the reported number", () => {
     expect(reportedThousands("")).toBeNull();
     expect(reportedThousands("57,500")).toBeNull();
     expect(reportedThousands(null)).toBeNull();
+  });
+});
+
+describe("the measured choices", () => {
+  it("are among the sizes the rules allowed", () => {
+    expect(JUMP_RULES.hourly).toContain(PAYROLLS_CHOICES.jumps.hourly);
+    expect(JUMP_RULES.daily).toContain(PAYROLLS_CHOICES.jumps.daily);
+    expect(PAYROLLS_CHOICES.outOfOrder).toBe("drop");
   });
 });

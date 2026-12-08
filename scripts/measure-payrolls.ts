@@ -2,7 +2,9 @@
 // against its release, out-of-order hours and whether to drop or repair them, each event's coverage,
 // the jump sizes, how much the ladder's ends matter, and the cross-checks (the last hour against the
 // reported number, and the KXUSNFP ladder). Kalshi's public API only: no database, no stock data, no
-// secrets. The choices follow the rules fixed in the doc before this script first ran.
+// secrets. The choices follow the rules fixed in the doc before this script first ran. A second
+// analysis, added after the first run, shows what would change if hours with no quote at all had no
+// value; it isn't adopted.
 //
 //   pnpm exec tsx --conditions=react-server scripts/measure-payrolls.ts            # everything
 //   pnpm exec tsx --conditions=react-server scripts/measure-payrolls.ts --example  # the doc's worked example only
@@ -16,7 +18,7 @@ import { splitWindows, targetRange } from "@/lib/collect/kalshi/ranges";
 import { isTradingHour, type Coverage } from "@/lib/expected/cpi";
 import { hourlyMarks, Outcome } from "@/lib/expected/engine";
 import { plainRepair, weightedRepair } from "@/lib/expected/isotonic";
-import { ladderAt, type LadderMark, type Repair } from "@/lib/expected/ladder";
+import { ladderAt, nearCertain, openRungs, type LadderMark, type Repair } from "@/lib/expected/ladder";
 import {
   enoughPayrollsCoverage,
   JUMP_RULES,
@@ -191,6 +193,7 @@ async function example() {
 interface Studied {
   ticker: string;
   strikes: number;
+  opened: number;
   end: number;
   marks: number[];
   /** With the ends repeated, under each method. */
@@ -201,6 +204,45 @@ interface Studied {
   bad: Set<number>;
   cover: Record<Method, Coverage>;
   reported: number | null;
+  /** Added after the first run: hours when no open strike had a usable quote, so every chance came from the silent-strike rules. */
+  silent: Set<number>;
+  /** Added after the first run: trading hours with a value where some open strike counted as 0 only because it had never been quoted. */
+  neverQuoted: number;
+}
+
+/** The other jobs ladder, for one month that KXPAYROLLS also lists. */
+interface Other {
+  ticker: string;
+  end: number;
+  strikes: number;
+  match: Studied;
+  outcomes: Outcome[];
+  silent: Set<number>;
+}
+
+/** Hours (of `marks`) when every open strike counts only by the silent-strike rules: 0 (rule 4) or 1 (its mirror at 95¢). */
+function silentHours(outcomes: Outcome[], marks: number[]): Set<number> {
+  return new Set(
+    marks.filter((t) => {
+      const open = openRungs(outcomes, t);
+      return open.length > 0 && open.every((o) => ["4_zero", "4_one"].includes(String(nearCertain(o, t, o.at(t)).rule)));
+    }),
+  );
+}
+
+/** Trading hours with a value where some open strike counts as 0 only because it has never been quoted. */
+const neverQuotedHours = (outcomes: Outcome[], marks: LadderMark[]) =>
+  marks.filter((m) => m.value !== null && isTradingHour(m.t) && openRungs(outcomes, m.t).some((o) => o.lastUsableAt(m.t) === null && nearCertain(o, m.t, o.at(m.t)).rule === "4_zero")).length;
+
+/** The same marks without a value in the silent hours. */
+const muted = (marks: LadderMark[], silent: Set<number>): LadderMark[] => marks.map((m) => (silent.has(m.t) && m.value !== null ? { ...m, value: null, p: null } : m));
+
+/** An event with its silent hours left without a value (the check added after the first run). */
+function withoutSilent(s: Studied): Studied {
+  const by = Object.fromEntries(METHOD_NAMES.map((n) => [n, muted(s.by[n], s.silent)])) as Record<Method, LadderMark[]>;
+  const clamp = Object.fromEntries(METHOD_NAMES.map((n) => [n, muted(s.clamp[n], s.silent)])) as Record<Method, LadderMark[]>;
+  const cover = Object.fromEntries(METHOD_NAMES.map((n) => [n, payrollsCoverage(by[n], s.opened, s.end)])) as Record<Method, Coverage>;
+  return { ...s, by, clamp, cover };
 }
 
 async function main() {
@@ -245,14 +287,54 @@ async function main() {
     const bad = new Set(by.drop.filter((m) => m.missing === "out_of_order").map((m) => m.t));
     const cover = Object.fromEntries(METHOD_NAMES.map((name) => [name, payrollsCoverage(by[name], opened, end)])) as Record<Method, Coverage>;
     const reported = reportedThousands((markets[0].raw as PayrollsContract).expiration_value);
-    studied.push({ ticker, strikes: markets.length, end, marks, by, clamp, bad, cover, reported });
+    const silent = silentHours(outcomes, marks);
+    studied.push({ ticker, strikes: markets.length, opened, end, marks, by, clamp, bad, cover, reported, silent, neverQuoted: neverQuotedHours(outcomes, by.drop) });
     console.error(`${ticker}: ${api.requests} requests so far`);
   }
+
+  // Section 6's other ladder, read once for both analyses.
+  const others: Other[] = [];
+  for (const [ticker, markets] of await list("KXUSNFP")) {
+    const end = endOf(ticker, markets);
+    const match = studied.find((s) => etDate(s.end) === etDate(end));
+    if (!match) {
+      console.log(`\nKXUSNFP: ${ticker} matches no event studied`);
+      continue;
+    }
+    const strikes = markets.map((m) => {
+      const label = /^Above (-?\d+)K$/.exec(m.raw.yes_sub_title ?? "");
+      const floor = (m.raw as PayrollsContract).floor_strike;
+      if (!label || floor === undefined || floor === null || Number(label[1]) * 1000 !== floor) throw new Error(`${m.ticker}: unreadable strike`);
+      return { ticker: m.ticker, value: Math.floor(floor / 1000) };
+    });
+    const outcomes = await outcomesOf(ticker, markets, strikes);
+    others.push({ ticker, end, strikes: markets.length, match, outcomes, silent: silentHours(outcomes, match.marks) });
+  }
+  others.sort((a, b) => a.end - b.end);
 
   console.log("\n## Left out before any history is read (section 3)\n\n| Event | Strikes | Why |\n| --- | --- | --- |");
   console.log(leftOut.join("\n"));
 
-  console.log("\n## Coverage (share of trading hours with an expected value)\n\n| Event | Strikes | Trading hours | Out of order | Too few strikes | Drop | Plain repair | Weighted repair |\n| --- | --- | --- | --- | --- | --- | --- | --- |");
+  analyse("# As the rules are written", studied, others, false);
+
+  // Added after the first run (2026-12-07): hours when no strike had a usable quote.
+  console.log("\n# Found after the first run: hours without any quote\n\n| Event | Trading hours | With a value under drop | Of those, no strike quoted | Some strike never quoted |\n| --- | --- | --- | --- | --- |");
+  for (const s of studied) {
+    const valid = s.by.drop.filter((m) => m.value !== null && isTradingHour(m.t));
+    const silent = valid.filter((m) => s.silent.has(m.t)).length;
+    if (silent > 0 || s.neverQuoted > 0) console.log(`| ${s.ticker} | ${s.cover.drop.hours} | ${valid.length} | ${silent} | ${s.neverQuoted} |`);
+  }
+  const silentTotal = studied.reduce((a, s) => a + s.by.drop.filter((m) => m.value !== null && isTradingHour(m.t) && s.silent.has(m.t)).length, 0);
+  console.log(`\nAll: ${silentTotal} trading hours with a value had no strike quoted, of ${studied.reduce((a, s) => a + s.cover.drop.valid, 0)} with a value; events with any: ${studied.filter((s) => s.by.drop.some((m) => m.value !== null && isTradingHour(m.t) && s.silent.has(m.t))).length}`);
+  for (const o of others) console.log(`${o.ticker}: ${[...o.silent].filter(isTradingHour).length} trading hours with no strike quoted`);
+
+  analyse("# If those hours had no value (not adopted)", studied.map(withoutSilent), others, true);
+  console.log(`\n${api.requests} Kalshi requests`);
+}
+
+/** Sections 2, 3, 5 and 6 on the events read: the choices, then everything measured under them. */
+function analyse(title: string, studied: Studied[], others: Other[], withoutSilentHours: boolean) {
+  console.log(`\n${title}\n\n## Coverage (share of trading hours with an expected value)\n\n| Event | Strikes | Trading hours | Out of order | Too few strikes | Drop | Plain repair | Weighted repair |\n| --- | --- | --- | --- | --- | --- | --- | --- |`);
   const sum = (f: (s: Studied) => number) => studied.reduce((a, s) => a + f(s), 0);
   for (const s of studied) {
     const tooFew = s.by.drop.filter((m) => m.missing === "too_few_strikes" && isTradingHour(m.t)).length;
@@ -262,7 +344,6 @@ async function main() {
   const hours = sum((s) => s.cover.drop.hours);
   console.log(`| **All** | | ${hours} | | | ${METHOD_NAMES.map((n) => pct(sum((s) => s.cover[n].valid), hours)).join(" | ")} |`);
   console.log(`\nEvents with enough coverage: ${METHOD_NAMES.map((n) => `${n} ${studied.filter((s) => enoughPayrollsCoverage(s.cover[n])).length}`).join(", ")} (of ${studied.length})`);
-
   // Section 5: jump sizes, on the drop series of events with enough coverage under drop.
   const sizing = studied.filter((s) => enoughPayrollsCoverage(s.cover.drop));
   const hourlyDrop = sizing.map((s) => hourlyChanges(s.by.drop, s.bad));
@@ -351,30 +432,18 @@ async function main() {
   }
 
   // Section 6: KXUSNFP, the other jobs ladder, on the months both list.
-  const nfp = await list("KXUSNFP");
   console.log(`\n## KXUSNFP (section 6), under ${chosen}\n\n| KXUSNFP event | KXPAYROLLS event | Strikes | Hours with both | Median level gap |\n| --- | --- | --- | --- | --- |`);
   const paired = { hourly: [] as ReturnType<typeof pairedChanges>, daily: [] as ReturnType<typeof pairedChanges> };
   const levels: number[] = [];
-  for (const [ticker, markets] of [...nfp].sort((a, b) => endOf(...a) - endOf(...b))) {
-    const end = endOf(ticker, markets);
-    const match = studied.find((s) => etDate(s.end) === etDate(end));
-    const strikes = markets.map((m) => {
-      const label = /^Above (-?\d+)K$/.exec(m.raw.yes_sub_title ?? "");
-      const floor = (m.raw as PayrollsContract).floor_strike;
-      if (!label || floor === undefined || floor === null || Number(label[1]) * 1000 !== floor) throw new Error(`${m.ticker}: unreadable strike`);
-      return { ticker: m.ticker, value: Math.floor(floor / 1000) };
-    });
-    if (!match) {
-      console.log(`| ${ticker} | none | ${markets.length} | | |`);
-      continue;
-    }
-    const outcomes = await outcomesOf(ticker, markets, strikes);
-    const marks = ladderAt(outcomes, match.marks, PAYROLLS_TICK, METHODS[chosen], repeatEndGaps);
+  for (const o of others) {
+    const match = studied.find((s) => s.ticker === o.match.ticker)!;
+    const raw = ladderAt(o.outcomes, match.marks, PAYROLLS_TICK, METHODS[chosen], repeatEndGaps);
+    const marks = withoutSilentHours ? muted(raw, o.silent) : raw;
     const gaps = match.by[chosen].flatMap((m, i) => (isTradingHour(m.t) && m.value !== null && marks[i].value !== null ? [Math.abs(m.value - marks[i].value!)] : []));
     levels.push(...gaps);
     paired.hourly.push(...pairedChanges(match.by[chosen], marks, false));
     paired.daily.push(...pairedChanges(match.by[chosen], marks, true));
-    console.log(`| ${ticker} (ends ${et(end)}) | ${match.ticker} | ${markets.length} | ${gaps.length} | ${k(median(gaps))} |`);
+    console.log(`| ${o.ticker} (ends ${et(o.end)}) | ${match.ticker} | ${o.strikes} | ${gaps.length} | ${k(median(gaps))} |`);
   }
   console.log(`\nAll: median level gap ${k(median(levels))} over ${levels.length} hours\n\n| Spans | n | Level gap | Change gap | Same direction | Opposite | No change |\n| --- | --- | --- | --- | --- | --- | --- |`);
   for (const [name, all, size] of [["Hourly", paired.hourly, hourlySize], ["Daily", paired.daily, dailySize]] as const) {
@@ -384,7 +453,6 @@ async function main() {
       console.log(`| ${name}, ${label} | ${xs.length} | ${k(median(xs.map((c) => c.level)), 2)} | ${k(median(xs.map((c) => Math.abs(c.ladder - c.other))), 2)} | ${same} | ${opposite} | ${xs.length - same - opposite} |`);
     }
   }
-  console.log(`\n${api.requests} Kalshi requests`);
 }
 
 void (process.argv.includes("--example") ? example() : main()).catch((err) => {
