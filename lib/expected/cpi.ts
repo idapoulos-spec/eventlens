@@ -36,14 +36,15 @@ export interface Coverage {
   hours: number;
 }
 
-/** How many of the trading hours before `end` have an expected value, from its hourly marks. */
-export function coverageOf(marks: { t: number; value: number | null }[], opened: number, end: number): Coverage {
-  const from = Math.max(opened, end - CPI_RULES.coverageDays * DAY_MS);
+/** How many of the trading hours before `end` have an expected value, from its hourly marks: over the last `days` (CPI's 90 unless a series says otherwise). */
+export function coverageOf(marks: { t: number; value: number | null }[], opened: number, end: number, days: number = CPI_RULES.coverageDays): Coverage {
+  const from = Math.max(opened, end - days * DAY_MS);
   const hours = marks.filter((m) => m.t >= from && m.t < end && isTradingHour(m.t));
   return { valid: hours.filter((m) => m.value !== null).length, hours: hours.length };
 }
 
-export const enoughCoverage = ({ valid, hours }: Coverage) => hours > 0 && valid / hours >= CPI_RULES.minCoverage;
+/** Whether at least `min` of the hours have a value (CPI's half unless a series says otherwise). */
+export const enoughCoverage = ({ valid, hours }: Coverage, min: number = CPI_RULES.minCoverage) => hours > 0 && valid / hours >= min;
 
 // ---- In the app: values in hundredths of a point, like the Fed's ----
 
