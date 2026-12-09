@@ -120,6 +120,24 @@ describe("CPI events", () => {
   });
 });
 
+describe("jobs events", () => {
+  const jobs = (event: string, strikes: number, close = Date.UTC(2026, 11, 4, 13, 29)) =>
+    Array.from({ length: strikes }, (_, i) => market(`${event}-T${i * 25000}`, event, { label: `Above ${(i * 25000).toLocaleString("en-US")}`, close }));
+
+  it("are tested as a whole event, ending at the 8:30 AM release even if Kalshi closes them later", () => {
+    const r = c.eventCandidate({ ticker: "KXPAYROLLS-26DEC", series: "KXPAYROLLS", title: "Jobs in December", markets: jobs("KXPAYROLLS-26DEC", 7, Date.UTC(2027, 0, 8, 18)) }, true, Date.UTC(2027, 0, 9), true);
+    // BLS's Jan 8, 2027 release, 8:30 AM EST, though the markets close at 1 PM.
+    expect(r.ok && r.data).toMatchObject({ ticker: "KXPAYROLLS-26DEC", kind: "event", end: Date.UTC(2027, 0, 8, 13, 30) });
+  });
+
+  it("are skipped with the reason when the rules leave them out", () => {
+    const shutdown = c.eventCandidate({ ticker: "KXPAYROLLS-25SEP", series: "KXPAYROLLS", title: "Jobs", markets: jobs("KXPAYROLLS-25SEP", 7) }, true, NOW);
+    expect(shutdown.ok ? null : shutdown.error).toMatchObject({ code: "left_out", message: expect.stringContaining("shutdown") });
+    const short = c.eventCandidate({ ticker: "PROLLS-23MAR", series: "KXPAYROLLS", title: "Jobs", markets: jobs("PROLLS-23MAR", 4) }, true, NOW);
+    expect(short.ok ? null : short.error).toMatchObject({ code: "left_out", message: expect.stringContaining("only 4 strikes") });
+  });
+});
+
 describe("seriesCandidates", () => {
   it("lists a series' open events, one candidate each, earliest close first", async () => {
     const calls: string[] = [];

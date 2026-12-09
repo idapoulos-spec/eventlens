@@ -213,7 +213,8 @@ function EmptyState() {
         <span className="font-mono break-all text-ink">KXFEDDECISION-26OCT-H25</span>. A Fed decision event ticker, such as{" "}
         <span className="font-mono break-all text-ink">KXFEDDECISION-26OCT</span>, analyzes the whole meeting at once: the
         expected rate change across every outcome. A monthly CPI event ticker, such as{" "}
-        <span className="font-mono break-all text-ink">KXCPI-26DEC</span>, gives the expected CPI change. Other event and series tickers aren’t supported.
+        <span className="font-mono break-all text-ink">KXCPI-26DEC</span>, gives the expected CPI change, and a monthly jobs event ticker, such as{" "}
+        <span className="font-mono break-all text-ink">KXPAYROLLS-26DEC</span>, the expected jobs number. Other event and series tickers aren’t supported.
       </p>
       <ul className="mt-6 grid gap-5 sm:grid-cols-3 sm:gap-6">
         {FEATURES.map((f) => (

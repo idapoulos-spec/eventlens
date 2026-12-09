@@ -7,6 +7,7 @@ import { formatSigned } from "@/lib/format";
 import { AXIS_TICK, CHART_COLORS, ChartTooltip } from "../charts/ChartTooltip";
 import { formatAxisTick, timeTicks } from "../charts/time";
 import { Segmented } from "../research/parts";
+import { formatJobs } from "./text";
 import { windowed } from "./window";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -14,9 +15,25 @@ const WINDOWS = [7, 30, 90] as const;
 type Days = (typeof WINDOWS)[number];
 
 /** E over time as steps (each hourly value holds until the next), with gaps where it's missing. */
-export function ExpectedHistoryChart({ points, to, unit, label, percent = false }: { points: ChartPoint[]; to: number; unit: string; label: string; percent?: boolean }) {
-  // A ladder's numbers are kept in hundredths of a point and shown as a percentage.
-  const show = (v: number, digits: number) => (percent ? formatSigned(v / 100, 2, "%") : formatSigned(v, digits, ` ${unit}`));
+export function ExpectedHistoryChart({
+  points,
+  to,
+  unit,
+  label,
+  percent = false,
+  jobs = false,
+}: {
+  points: ChartPoint[];
+  to: number;
+  unit: string;
+  label: string;
+  percent?: boolean;
+  jobs?: boolean;
+}) {
+  // CPI's numbers are kept in hundredths of a point and shown as a percentage; the jobs number is in
+  // thousands, short on the axis ("+80k") and in full in the tooltip ("+81.38k jobs").
+  const show = (v: number, digits: number) =>
+    jobs ? formatJobs(v, digits, digits === 0) : percent ? formatSigned(v / 100, 2, "%") : formatSigned(v, digits, ` ${unit}`);
   const [days, setDays] = useState<Days>(90);
   const shown = useMemo(() => windowed(points, to - days * DAY_MS), [points, to, days]);
   const ticks = useMemo(() => timeTicks(shown), [shown]);

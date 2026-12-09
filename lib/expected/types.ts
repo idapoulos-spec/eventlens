@@ -6,6 +6,7 @@ import type { MarketPhase } from "@/lib/kalshi/status";
 import type { OutcomeMissing, Rule } from "./engine";
 import type { LadderMark, LadderMissing } from "./ladder";
 import type { EventProblem, MappedBy, UnmappedReason } from "./mapping";
+import type { LadderKind } from "./series";
 
 /** How an outcome's current probability was found, or why it has none. */
 export type CurrentRule = Rule | "4_zero" | "4_one" | OutcomeMissing | "not_open";
@@ -66,11 +67,13 @@ export interface WeightPoint {
   weights: number[] | null;
 }
 
-/** A ladder event's extras (monthly CPI): why it's left out of the study, if it is, and the chance of each reported number. */
+/** A ladder event's extras (monthly CPI or jobs): which ladder, why it's left out of the study, if it is, and the chance of each reported number. */
 export interface LadderDetails {
-  /** Why it's left out: no stock comparison, Research, or scan (docs/prereg/kxcpi-rules.md). Null if it's included. */
+  /** Which ladder's rules and words apply (series.ts). The loader always sets it; absent reads as CPI, the first ladder. */
+  kind?: LadderKind;
+  /** Why it's left out: no stock comparison, Research, or scan (docs/prereg/kxcpi-rules.md, kxpayrolls-rules.md). Null if it's included. */
   excluded: string | null;
-  /** The chance of each reported number at `current`, lowest first; null without an expected value. */
+  /** The chance of each reported number (or range, for jobs) at `current`, lowest first; null without an expected value. */
   chances: { label: string; p: number }[] | null;
 }
 

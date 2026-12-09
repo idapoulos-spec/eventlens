@@ -2,6 +2,9 @@
 // outcome's probability. Each series has an outcome mapper (mapping.ts) and its units. Pure, so
 // the page, the form, and search share it, on the server and in the browser.
 
+/** The ladders EventLens values (ladder.ts), each with its own rules (ladders.ts). */
+export type LadderKind = "cpi" | "payrolls";
+
 export interface ExpectedSeries {
   /** The series ticker as Kalshi names it today. */
   series: string;
@@ -16,6 +19,11 @@ export interface ExpectedSeries {
    * Its numbers are kept in `unit` (hundredths of a point) and shown as a percentage.
    */
   ladder?: true;
+  /**
+   * Which ladder's rules and words apply (ladders.ts) when it isn't CPI's, the first ladder: the jobs
+   * ladder's numbers are in thousands of jobs.
+   */
+  ladderKind?: Exclude<LadderKind, "cpi">;
 }
 
 /**
@@ -39,7 +47,24 @@ export const CPI_MONTHLY: ExpectedSeries = {
   ladder: true,
 };
 
-const SERIES: ExpectedSeries[] = [FED_DECISION, CPI_MONTHLY];
+/**
+ * The monthly jobs report: one event per month's report, e.g. KXPAYROLLS-26DEC, or a legacy
+ * PAYROLLS-24MAR or PROLLS-23JUN (and PROLLS-23DECB). Kalshi lists them all under KXPAYROLLS.
+ * Markets add a strike (…-T50000). KXPROLLS, another series of exclusive ranges, doesn't match.
+ */
+export const PAYROLLS_MONTHLY: ExpectedSeries = {
+  series: "KXPAYROLLS",
+  events: /^(?:(?:KX)?PAYROLLS-\d{2}[A-Z]{3}|PROLLS-\d{2}[A-Z]{3}B?)$/,
+  unit: "thousand jobs",
+  label: "the expected monthly jobs number",
+  ladder: true,
+  ladderKind: "payrolls",
+};
+
+const SERIES: ExpectedSeries[] = [FED_DECISION, CPI_MONTHLY, PAYROLLS_MONTHLY];
+
+/** Which ladder a series is, or null for exclusive outcomes (a Fed decision). */
+export const ladderKindOf = (series: ExpectedSeries): LadderKind | null => (series.ladder ? (series.ladderKind ?? "cpi") : null);
 
 /**
  * A Fed decision event or one of its markets, legacy tickers included. The experimental signal has

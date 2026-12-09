@@ -7,9 +7,25 @@ import { formatSigned } from "@/lib/format";
 /** E in its unit with a sign, e.g. "−12.3 bp". */
 export const formatExpected = (value: number | null, unit: string, digits = 1) => formatSigned(value, digits, ` ${unit}`);
 
-/** A level of E: "−12.3 bp" for a Fed decision; "+0.27%" for a ladder, whose numbers are kept in hundredths of a point. */
-export const formatLevel = ({ unit, ladder }: Pick<EventAnalysis, "unit" | "ladder">, value: number | null, digits = 1) =>
-  ladder ? formatSigned(value === null ? null : value / 100, 2, "%") : formatExpected(value, unit, digits);
+/** Whether an event is a monthly jobs ladder, whose numbers are in thousands of jobs. Any other ladder is CPI's. */
+export const isJobs = (event: Pick<EventAnalysis, "ladder">) => event.ladder?.kind === "payrolls";
+
+/** A jobs level, in thousands: "+81.4k jobs", or "+80k" where space is short (a chart's axis). */
+export const formatJobs = (value: number | null, digits = 1, short = false) => formatSigned(value, digits, short ? "k" : "k jobs");
+
+/**
+ * A level of E: "−12.3 bp" for a Fed decision; "+0.27%" for CPI, whose numbers are kept in hundredths
+ * of a point; "+81.4k jobs" for jobs, in thousands.
+ */
+export const formatLevel = (event: Pick<EventAnalysis, "unit" | "ladder">, value: number | null, digits = 1) =>
+  isJobs(event) ? formatJobs(value) : event.ladder ? formatSigned(value === null ? null : value / 100, 2, "%") : formatExpected(value, event.unit, digits);
+
+/** What a settled ladder's number is called, for "Kalshi counted … as": CPI's change or the jobs number. */
+export const reportedName = (event: Pick<EventAnalysis, "ladder">) => (isJobs(event) ? "the monthly jobs number" : "the monthly CPI change");
+
+/** What the chances card shows for a ladder. */
+export const chancesSubtitle = (event: Pick<EventAnalysis, "ladder">) =>
+  isJobs(event) ? "The chance the jobs number lands in each range" : "The chance of each reported monthly CPI change";
 
 export const MISSING_TEXT: Record<NonNullable<ExpectedNow["missing"]>, string> = {
   after_close: "the first outcome has closed",
@@ -17,6 +33,8 @@ export const MISSING_TEXT: Record<NonNullable<ExpectedNow["missing"]>, string> =
   sum_out_of_range: "the open outcomes’ probabilities summed outside 0.80–1.20",
   coverage: "the collected history has a gap there",
   out_of_order: "a higher strike’s chance was more than 5¢ above the one below it",
+  too_few_strikes: "only one strike was open, so there was no gap to measure the ends by",
+  no_quote: "no strike had a usable quote, so every chance came from the rules for strikes without one",
   stale_quote: "an outcome had no usable quote for 7 days and was last above 5¢",
   history_incomplete: "an outcome had no usable quote in the loaded history, and what came before it wasn’t loaded",
   unmapped: "not every outcome could be given a value",
@@ -36,6 +54,7 @@ export const RULE_TEXT: Record<CurrentRule, string> = {
 
 /** The definition and rules behind E, for captions. */
 export function definitionText({ unit, label, ladder }: Pick<EventAnalysis, "unit" | "label" | "ladder">): string {
+  if (ladder?.kind === "payrolls") return JOBS_DEFINITION(label);
   if (ladder) {
     return (
       `E, ${label}, is the lowest strike plus, for each strike, the 0.1 points to the next one times the chance of being above it. ` +
@@ -63,3 +82,17 @@ export function unmappedText(event: Pick<EventAnalysis, "problem" | "outcomes">)
   if (unmapped.length === 0) return null;
   return `${unmapped.map((o) => `${o.ticker} (“${o.label}”): ${UNMAPPED_TEXT[o.unmapped!]}`).join("; ")}.`;
 }
+
+/** The jobs ladder's definition and rules (docs/prereg/kxpayrolls-rules.md), in plain words. */
+const JOBS_DEFINITION = (label: string) =>
+  `E, ${label}, adds up each range of numbers BLS could report times its chance. ` +
+  "A range between two strikes gets the drop in the chance from one strike to the next, and counts at its middle. " +
+  "A number past the lowest or highest strike counts as half a step past it, where a step is the wider of the two gaps nearest that end. " +
+  "So E understates extreme months: February 2026’s number was −92,000, far below the lowest strike of −25,000. " +
+  "Kalshi has no market on the exact number, so there’s nothing to check E against. " +
+  "Each chance is the bid/ask midpoint of the hour’s closing book, half the ask without a bid, or halfway from the bid to $1 without an ask; a " +
+  "strike without a usable quote in the last 7 days counts as 0 if it was last at most 5¢, or as 1 if it was last at least 95¢. " +
+  "E is missing, never carried over, when no strike has a usable quote, when a higher strike’s chance is more than 5¢ above the one below it, " +
+  "when a quote is stale, when the collected history has a gap, and from the first close or the 8:30 AM release on. " +
+  "Daily moves of 20 thousand jobs or more are rare: the median event has just one, so the event study often has too few to say anything. " +
+  "Values and changes are in thousands of jobs.";

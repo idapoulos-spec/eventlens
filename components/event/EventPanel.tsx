@@ -3,7 +3,7 @@ import type { EventAnalysis, EventOutcome, ExpectedChange } from "@/lib/expected
 import { formatCents, formatDateTime, formatProbability } from "@/lib/format";
 import { Marked } from "../plain/Term";
 import { Card, Delta, Notice, Stat } from "../ui";
-import { definitionText, formatExpected, formatLevel, MISSING_TEXT, RULE_TEXT, unmappedText } from "./text";
+import { definitionText, formatExpected, formatLevel, MISSING_TEXT, reportedName, RULE_TEXT, unmappedText } from "./text";
 
 const CHANGE_NOTE: Record<NonNullable<ExpectedChange["unavailable"]>, string> = {
   no_current: "No current value",
@@ -142,7 +142,7 @@ export function EventPanel({ event }: { event: EventAnalysis }) {
         <div className="mt-4">
           <Notice
             tone="info"
-            title={`Event settled: ${event.ladder ? `Kalshi counted the monthly CPI change as ${event.decided.label}` : event.decided.label}`}
+            title={`Event settled: ${event.ladder ? `Kalshi counted ${reportedName(event)} as ${event.decided.label}` : event.decided.label}`}
             message="Trading has ended. The figures below are the last ones before the first outcome closed, not live quotes."
           />
         </div>

@@ -20,13 +20,13 @@ import { fail, ok, type Result } from "@/lib/result";
 import type { TimeRange } from "@/lib/store/runs";
 import { microsToDollars } from "@/lib/store/units";
 import { changeSince, chartPoints, currentExpected, eventPhase, lastValid, outcomeRows, weightPoints, type OutcomeBook } from "./analysis";
-import { coverageExclusion, coverageOf, CPI_TICK_BP, cpiText, listedExclusion, mapCpi, reportedNumber } from "./cpi";
 import { expectedAt, hourlyMarks, Outcome, type OutcomeCandle, type OutcomeHistory } from "./engine";
 import { gapsIn, liveOutcome, storedOutcome, withLive, type OutcomeMeta } from "./history";
-import { currentLadder, ladderAt, reportedChances, type LadderMark, type RungState } from "./ladder";
+import { currentLadder, ladderAt, type LadderMark, type RungState } from "./ladder";
+import { LADDERS, type LadderRules } from "./ladders";
 import { mapEvent } from "./mapping";
 import { beforeRelease } from "./releases";
-import { supportedEvent, type ExpectedSeries } from "./series";
+import { ladderKindOf, supportedEvent, type ExpectedSeries } from "./series";
 import { readStoredHistory, readStoredOutcomes, type StoredHistory, type StoredOutcome } from "./store";
 import type { EventAnalysis, EventOutcome, ExpectedNow, LadderDetails } from "./types";
 
@@ -288,11 +288,18 @@ async function loadHistories(found: FoundEvent, metas: OutcomeMeta[], range: Tim
   return { histories, provenance: { storedThrough, liveFrom, liveFailed }, error };
 }
 
+/** A ladder series' rules (ladders.ts), or null for exclusive outcomes (a Fed decision). */
+function rulesOf(found: FoundEvent): LadderRules | null {
+  const kind = ladderKindOf(found.series);
+  return kind ? LADDERS[kind] : null;
+}
 /** Each outcome's value: a Fed decision's in bp, or a ladder's strike. */
-const mappingOf = (found: FoundEvent) => (found.series.ladder ? mapCpi(found.markets) : mapEvent(found.markets, found.mutuallyExclusive));
-/** E at each mark: from exclusive outcomes (a Fed decision), or from a ladder. */
-const marksOf = (found: FoundEvent, outcomes: Outcome[], marks: number[]): LadderMark[] =>
-  found.series.ladder ? ladderAt(outcomes, marks, CPI_TICK_BP) : expectedAt(outcomes, marks);
+const mappingOf = (found: FoundEvent) => rulesOf(found)?.map(found.markets) ?? mapEvent(found.markets, found.mutuallyExclusive);
+/** E at each mark: from exclusive outcomes (a Fed decision), or from a ladder, by its rules. */
+function marksOf(found: FoundEvent, outcomes: Outcome[], marks: number[]): LadderMark[] {
+  const rules = rulesOf(found);
+  return rules ? ladderAt(outcomes, marks, rules.tick, undefined, rules.ends, rules.needsQuote) : expectedAt(outcomes, marks);
+}
 
 /**
  * A whole event's analysis, from its found outcomes. With `asOf` (a frozen link), everything ends
@@ -339,7 +346,7 @@ export async function loadEvent(found: FoundEvent, fetchedAt = Date.now(), asOf:
     const none = { value: null, from: null, unavailable: "no_current" as const };
     return {
       ...base,
-      ladder: found.series.ladder ? { excluded: null, chances: null } : null,
+      ladder: found.series.ladder ? { kind: ladderKindOf(found.series)!, excluded: null, chances: null } : null,
       outcomes: outcomeRows(books, mapping, null, new Map(), null, phase === "open"),
       current: { t: fetchedAt, value: null, sumP: null, openSet: [], missing: "unmapped" },
       change1h: none,
@@ -368,7 +375,8 @@ export async function loadEvent(found: FoundEvent, fetchedAt = Date.now(), asOf:
   let states = new Map<string, RungState>();
   let mark = null;
   if (phase === "open" && window.end === null) {
-    ({ now: current, states } = found.series.ladder ? currentLadder(outcomes, bookOf, fetchedAt, CPI_TICK_BP) : currentExpected(outcomes, bookOf, fetchedAt));
+    const rules = rulesOf(found);
+    ({ now: current, states } = rules ? currentLadder(outcomes, bookOf, fetchedAt, rules.tick, rules.ends, rules.needsQuote) : currentExpected(outcomes, bookOf, fetchedAt));
   } else {
     mark = lastValid(marks);
     current = mark && { t: mark.t, value: mark.value, sumP: mark.sumP, openSet: mark.openSet, missing: null };
@@ -377,7 +385,7 @@ export async function loadEvent(found: FoundEvent, fetchedAt = Date.now(), asOf:
   const rows = outcomeRows(books, mapping, current, states, mark, live);
   if (found.series.ladder) {
     const details = ladderDetails(found, rows, marks, current, to, error === null);
-    const common = { ...base, decided: ladderDecided(rows), ladder: details, outcomes: rows, weights: [], provenance, historyError: error };
+    const common = { ...base, decided: ladderDecided(found, rows), ladder: details, outcomes: rows, weights: [], provenance, historyError: error };
     const none = { value: null, from: null, unavailable: "no_current" as const };
     // Left out of the study: the strikes' prices stay, and nothing rests on an expected value.
     if (details.excluded !== null) return { ...common, current: null, change1h: none, change24h: none, marks: [], chart: [] };
@@ -410,20 +418,24 @@ export async function loadEvent(found: FoundEvent, fetchedAt = Date.now(), asOf:
 
 /** Whether a ladder event is left out, and the chance of each number it could report at `current`. */
 function ladderDetails(found: FoundEvent, rows: EventOutcome[], marks: LadderMark[], current: ExpectedNow | null, to: number, loaded: boolean): LadderDetails {
-  const listed = listedExclusion(found.ticker, found.markets.length);
+  const rules = rulesOf(found)!;
+  const listed = rules.listedExclusion(found.ticker, found.markets.length);
   const opened = firstOpenOf(found.markets) ?? -Infinity;
   // Without its history there's no telling how much of it has a value: the history's own error says so.
-  const excluded = listed ?? (loaded ? coverageExclusion(coverageOf(marks, opened, to)) : null);
+  const excluded = listed ?? (loaded ? rules.coverageExclusion(marks, opened, to) : null);
   const open = rows.filter((o) => current?.value != null && current.openSet.includes(o.ticker) && o.p !== null && o.value !== null);
   return {
+    kind: ladderKindOf(found.series)!,
     excluded,
-    chances: open.length > 0 ? reportedChances(open.map((o) => o.value!), open.map((o) => o.p!), cpiText) : null,
+    chances: open.length > 0 ? rules.chances(open.map((o) => o.value!), open.map((o) => o.p!)) : null,
   };
 }
 
 /** What a settled ladder reported, in the shape of a decided outcome. */
-function ladderDecided(rows: EventOutcome[]): EventAnalysis["decided"] {
-  const label = reportedNumber(rows.flatMap((o) => (o.value === null ? [] : [{ value: o.value, result: o.result }])));
+function ladderDecided(found: FoundEvent, rows: EventOutcome[]): EventAnalysis["decided"] {
+  // Kalshi's expiration value, where it gives one (the jobs ladder reads it; CPI's reads the results).
+  const expiration = new Map(found.markets.map((m) => [m.ticker, (m as { expiration_value?: string | null }).expiration_value ?? null]));
+  const label = rulesOf(found)!.reported(rows.flatMap((o) => (o.value === null ? [] : [{ value: o.value, result: o.result, expiration: expiration.get(o.ticker) }])));
   return label === null ? null : { ticker: rows[0].ticker, label };
 }
 
@@ -445,7 +457,7 @@ export async function loadEventLong(found: FoundEvent, fetchedAt = Date.now(), a
   const window = eventWindow(found, fetchedAt, asOf);
   const to = windowEndSec(window.end ?? fetchedAt) * 1000;
   const start = longHistoryStart(window.start, to);
-  const leftOut = found.series.ladder && listedExclusion(found.ticker, found.markets.length) !== null;
+  const leftOut = (rulesOf(found)?.listedExclusion(found.ticker, found.markets.length) ?? null) !== null;
   if (mapping.outcomes.length === 0 || leftOut || start >= to - RESEARCH_WINDOW_MS) return ok(null);
   const byTicker = new Map(found.markets.map((m) => [m.ticker, m]));
   const metas: OutcomeMeta[] = mapping.outcomes.map((o) => ({

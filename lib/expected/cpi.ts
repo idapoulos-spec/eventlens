@@ -36,14 +36,15 @@ export interface Coverage {
   hours: number;
 }
 
-/** How many of the trading hours before `end` have an expected value, from its hourly marks. */
-export function coverageOf(marks: { t: number; value: number | null }[], opened: number, end: number): Coverage {
-  const from = Math.max(opened, end - CPI_RULES.coverageDays * DAY_MS);
+/** How many of the trading hours before `end` have an expected value, from its hourly marks: over the last `days` (CPI's 90 unless a series says otherwise). */
+export function coverageOf(marks: { t: number; value: number | null }[], opened: number, end: number, days: number = CPI_RULES.coverageDays): Coverage {
+  const from = Math.max(opened, end - days * DAY_MS);
   const hours = marks.filter((m) => m.t >= from && m.t < end && isTradingHour(m.t));
   return { valid: hours.filter((m) => m.value !== null).length, hours: hours.length };
 }
 
-export const enoughCoverage = ({ valid, hours }: Coverage) => hours > 0 && valid / hours >= CPI_RULES.minCoverage;
+/** Whether at least `min` of the hours have a value (CPI's half unless a series says otherwise). */
+export const enoughCoverage = ({ valid, hours }: Coverage, min: number = CPI_RULES.minCoverage) => hours > 0 && valid / hours >= min;
 
 // ---- In the app: values in hundredths of a point, like the Fed's ----
 
@@ -66,13 +67,13 @@ export function listedExclusion(event: string, strikes: number): string | null {
   return null;
 }
 
-/** Why an event with this coverage is left out, or null. */
-export const coverageExclusion = (c: Coverage) =>
-  enoughCoverage(c)
+/** Why an event with this coverage is left out, or null: at least `min` of its trading hours need a value (CPI's half unless a series says otherwise). */
+export const coverageExclusion = (c: Coverage, min: number = CPI_RULES.minCoverage) =>
+  enoughCoverage(c, min)
     ? null
     : c.hours === 0
       ? "It has no trading hours yet."
-      : `Only ${Math.floor((100 * c.valid) / c.hours)}% of its trading hours have an expected value. At least ${CPI_RULES.minCoverage * 100}% is needed for a fair comparison.`;
+      : `Only ${Math.floor((100 * c.valid) / c.hours)}% of its trading hours have an expected value. At least ${min * 100}% is needed for a fair comparison.`;
 
 /** The number an event settled on, from each strike's result: "0.3%"; null until every strike has settled. */
 export function reportedNumber(strikes: { value: number; result: string | null }[]): string | null {

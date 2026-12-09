@@ -141,7 +141,7 @@ export function scanReport(i: ScanReportInput): Report {
               ["Returns", `Market-adjusted (vs. ${DEFAULT_BENCHMARK.symbol})`],
             ],
           },
-          p("One test per candidate: a Fed decision or monthly CPI event as its expected value; an event with one market as that market; any other event as its outcome with the highest lifetime volume (among its open outcomes while the event is open), picked from the listing before any stock data loaded."),
+          p("One test per candidate: a Fed decision, monthly CPI, or monthly jobs event as its expected value; an event with one market as that market; any other event as its outcome with the highest lifetime volume (among its open outcomes while the event is open), picked from the listing before any stock data loaded."),
         ],
       },
       {

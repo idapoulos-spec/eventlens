@@ -140,3 +140,45 @@ export function cpiBook(ticker: string): [number, number] {
   const p = CPI_STRIKES.find(([s]) => ticker.endsWith(`-T${s.toFixed(1)}`))![1];
   return [p - 0.01, p + 0.01];
 }
+
+// ---- A monthly jobs event: a ladder of strikes in thousands of jobs ----
+
+/** Each strike (thousands of jobs), and the chance of the number being above it, held in every candle. */
+export const PAYROLLS_STRIKES: [strike: number, p: number][] = [
+  [-25, 0.95],
+  [0, 0.88],
+  [25, 0.7],
+  [50, 0.5],
+  [75, 0.3],
+  [100, 0.12],
+  [150, 0.05],
+];
+
+/** The event's markets as Kalshi words them today. `reported` (thousands) settles each strike and sets Kalshi's expiration value. */
+export function payrollsMarkets(
+  event: string,
+  { status, open, close, reported, expiration = true, strikes = PAYROLLS_STRIKES }: { status: string; open: number; close: number; reported?: number; expiration?: boolean; strikes?: [number, number][] },
+): RawMarket[] {
+  return strikes.map(([strike, p]) => ({
+    ticker: `${event}-T${strike * 1000}`,
+    event_ticker: event,
+    status,
+    yes_sub_title: `Above ${(strike * 1000).toLocaleString("en-US")}`,
+    title: `Will above ${strike * 1000} jobs be added in September 2026?`,
+    rules_primary: `If the increase in total non-farm payroll employment is above ${strike * 1000} as reported by the Bureau of Labor Statistics Monthly Employment Situation Report for the month of September 2026, then the market resolves to Yes.`,
+    strike_type: "greater",
+    floor_strike: strike * 1000,
+    open_time: new Date(open).toISOString(),
+    close_time: new Date(close).toISOString(),
+    yes_bid_dollars: (p - 0.01).toFixed(4),
+    yes_ask_dollars: (p + 0.01).toFixed(4),
+    result: reported === undefined ? "" : strike < reported ? "yes" : "no",
+    ...(reported !== undefined && expiration && { expiration_value: (reported * 1000).toLocaleString("en-US") }),
+  })) as RawMarket[];
+}
+
+/** Each jobs strike's candles: 1¢ either side of its chance. */
+export function payrollsBook(ticker: string): [number, number] {
+  const p = PAYROLLS_STRIKES.find(([s]) => ticker.endsWith(`-T${s * 1000}`))![1];
+  return [p - 0.01, p + 0.01];
+}
