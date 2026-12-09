@@ -8,9 +8,9 @@ Pick a stock or ETF (search by ticker or name, e.g. `NVDA` or "nvidia") and a Ka
 - **Stock:** current price, daily change, volume (compared with average volume once the market has closed), and 30-day realized volatility (via [Twelve Data](https://twelvedata.com))
 - **Charts:** Kalshi probability vs. stock return over the last 7 days, aligned on timestamps, plus the probability history and ~3 months of daily closes
 - **Whole events:** for a Fed decision event ticker (`KXFEDDECISION-26OCT`), the expected rate change across every outcome instead of one market's probability, for a monthly CPI event (`KXCPI-26NOV`), the expected CPI change, or for a monthly jobs event (`KXPAYROLLS-26DEC`), the expected jobs number; see [Event analysis](#event-analysis)
-- **Research:** how Kalshi probability changes relate to stock returns over 7, 30, 90, or 180 days, a year, or the market's whole life (up to 540 days; hourly or daily; 90 days hourly by default): lead-lag correlation, rolling correlation, and an event study around Kalshi jumps, on raw or market-adjusted returns (net of SPY or another benchmark), with significance tests built for this data (one primary test, with diagnostics of how much it rests on a few hours or sessions; p-values and 95% intervals for every lag and event-study bar; Holm and Benjamini–Hochberg corrections), sample sizes, caveats, and a CSV export of the aligned data
+- **Research:** how Kalshi probability changes relate to stock returns over 7, 30, 90, or 180 days, a year, or the market's whole life (up to 540 days; hourly or daily; by default 90 days, hourly, or daily for a CPI or jobs event): lead-lag correlation, rolling correlation, and an event study around Kalshi jumps, on raw or market-adjusted returns (net of SPY or another benchmark), with significance tests built for this data (one primary test, with diagnostics of how much it rests on a few hours or sessions; p-values and 95% intervals for every lag and event-study bar; Holm and Benjamini–Hochberg corrections), sample sizes, caveats, and a CSV export of the aligned data
 
-- **The bottom line:** a short answer at the top of Research and of a scan's results, in everyday words: a question, a verdict, three tiles (how sure, how big, and whether Kalshi moves first), and the reasons folded away, with an evidence rating (Not enough data, No clear link, Weak, Moderate, or Strong) and definitions of the terms it uses; see [The bottom line](#the-bottom-line)
+- **The bottom line:** a short answer at the top of Research and of a scan's results, in everyday words: a question, a verdict, three tiles (how sure, how big, and whether Kalshi moves first), and the reasons folded away, with an evidence rating (Not enough data, No clear link, Weak, Moderate, or Strong) and definitions of the terms it uses; see [The bottom line](#the-bottom-line). For a Fed decision market or event it also shows an **experimental signal** (Leans Buy vs. SPY, Leans Sell vs. SPY, or No signal; see [The experimental signal](#the-experimental-signal)) and its **track record**, a one-time replay of past Fed meetings in which the signal never leaned, so it reads "Not enough history yet" (see [The signal's track record](#the-signals-track-record-v0180))
 - **Scan:** one stock against many Kalshi events at once (a series, every stored event, or a list), the same primary test on each, ranked with Holm and Benjamini–Hochberg corrections across the whole scan, as exploratory leads; see [Scan](#scan)
 
 > Experimental market-research tool. Metrics are informational and are not investment recommendations.
@@ -81,10 +81,12 @@ The dev server only listens on `127.0.0.1`, so other devices on your network can
 ```bash
 pnpm lint    # ESLint
 pnpm test    # unit tests (Vitest), without the slow simulations
-pnpm test:sim  # the slow simulations: calibration at the longer windows, the fragile warning's rates, and scans (two files at a time; about half an hour)
+pnpm test:sim  # the slow simulations: 15 files, two at a time (below)
 pnpm build   # production build (includes type checking)
 pnpm start   # serve the production build (needs ACCESS_PASSWORD and AUTH_SECRET)
 ```
+
+`pnpm test:sim` runs the 15 simulation files (`lib/analytics/*.sim.test.ts`), two at a time: the evidence rating's rates, the fragile warning's rates, the longer windows, scans (5 files: independent and correlated candidates, each at two sizes, and power), the signal's rates, and the track record's null worlds (6 files). How long it takes locally hasn't been measured since the signal and track-record simulations were added; the old figure, about half an hour, is from before them. CI runs each file in its own job, about 16 minutes in all.
 
 ## Search
 
@@ -106,7 +108,7 @@ Kalshi's API has no keyword search, so the server builds an index of every open 
 - **Whole events:** an open event EventLens can analyze as a whole (see [Event analysis](#event-analysis)) also appears as one result, "Whole event · N outcomes", ahead of its markets.
 - **Open markets only.** To analyze a closed or settled market, paste its ticker.
 
-Use a **market** ticker, or a supported event ticker (Fed decisions, monthly CPI, and monthly jobs, see [Event analysis](#event-analysis)); other event and series tickers aren't supported. Market tickers appear in Kalshi market URLs and API responses, and look like `KXFEDDECISION-26OCT-H25` or `KXRECSSNBER-27`. The example buttons in the app use real markets, but markets close over time, so an example may stop working.
+Use a **market** ticker, or a supported event ticker (Fed decisions, monthly CPI, and monthly jobs, see [Event analysis](#event-analysis)); other event and series tickers aren't supported. Market tickers appear in Kalshi market URLs and API responses, and look like `KXFEDDECISION-26OCT-H25` or `KXRECSSNBER-27`. The start screen's example buttons are looked up on Kalshi, so they never open a finished event: the next open Fed decision, CPI, and jobs events, and that Fed meeting's most traded open outcome (`lib/expected/examples.ts`; 3 Kalshi requests, no Twelve Data). A CPI or jobs event counts as closed from its release. Each server keeps them for 30 minutes, or until one closes. The page doesn't wait for them, and if Kalshi fails or is slow it shows the last ones it found that are still open, or none, and asks again 2 minutes later.
 
 ### Typed text that isn't a ticker
 
@@ -546,7 +548,7 @@ With real effects, 200 data sets per window (median sample correlation in bracke
 
 ### The experimental signal
 
-An analysis's card also shows an experimental signal: **Leans Buy vs. SPY** or **Leans Sell vs. SPY** (naming the benchmark in use), or **Hold: no signal**, always with an evidence level and a reason (`lib/analytics/signal.ts`). A Buy or Sell implies the stock moves next, so the signal rests only on Kalshi moving first. These rules were fixed on 2026-11-16 and written here before any code or simulation of them ran; they are not tuned to any result, simulated or real. They use the page's own results, plus one new check of how stable Kalshi's lead is. A scan never shows a signal: it runs too many tests at once.
+An analysis's card also shows an experimental signal: **Leans Buy vs. SPY** or **Leans Sell vs. SPY** (naming the benchmark in use), or **No signal**, always with an evidence level and a reason (`lib/analytics/signal.ts`). A Buy or Sell implies the stock moves next, so the signal rests only on Kalshi moving first. These rules were fixed on 2026-11-16 and written here before any code or simulation of them ran; they are not tuned to any result, simulated or real. They use the page's own results, plus one new check of how stable Kalshi's lead is. A scan never shows a signal: it runs too many tests at once.
 
 **Fed decisions only (since v0.19.0).** The signal was only tested on Fed decisions, so every other market, CPI and jobs included, shows a muted panel instead: "Signal: not available for this market. It has only been tested on Fed decisions." The rest of the card is the same.
 
@@ -562,18 +564,20 @@ The first rule that matches decides:
 
 | # | When | Shows |
 | --- | --- | --- |
-| S1 | No market-adjusted lead-lag results: Returns is set to Raw, or market adjustment isn't possible | Hold: no signal · No rating |
-| S2 | No lag in the family has a p-value | Hold: no signal · Not enough data |
-| S3 | No Kalshi-first lag passes BH | Hold: no signal · No clear lead |
-| S4 | A stock-first lag passes BH too | Hold: no signal · No clear lead |
+| S1 | No market-adjusted lead-lag results: Returns is set to Raw, or market adjustment isn't possible | No signal · No rating |
+| S2 | No lag in the family has a p-value | No signal · Not enough data |
+| S3 | No Kalshi-first lag passes BH | No signal · No clear lead |
+| S4 | A stock-first lag passes BH too | No signal · No clear lead |
 | S5 | The lead's checks or the card's rating are still computing | Checking… |
-| S6 | The lead is rated Weak | Hold: no signal · Weak evidence |
-| S7 | The card's badge is below Moderate | Hold: no signal · the badge's level |
-| S8 | No pending interval (hourly: the lead can't play out by 4:00 PM) | Hold: no signal · the level |
-| S9 | The recent move, as shown, is smaller than the jump size | Hold: no signal · the level |
+| S6 | The lead is rated Weak | No signal · Weak evidence |
+| S7 | The card's badge is below Moderate | No signal · the badge's level |
+| S8 | No pending interval (hourly: the lead can't play out by 4:00 PM) | No signal · the level |
+| S9 | The recent move, as shown, is smaller than the jump size | No signal · the level |
 | S10 | Otherwise | Leans Buy vs. <benchmark> or Leans Sell vs. <benchmark> · the level (Moderate or Strong) |
 
-Each Hold gives a short reason, such as "Kalshi doesn't move first" or "No Kalshi move of 2 pts or more in the last 2 hours". When the lead's |r| is below 0.10 (as shown, to two decimals), the signal adds that Kalshi's moves explain only a tiny part of the stock's later moves. The signal is worked out at the window's end, so a frozen link gives the same signal, and a live window's signal changes as new data comes in.
+Until v0.20.1 (2026-12-09), S1–S4 and S6–S9 showed **Hold: no signal**. "Hold" reads like a stock rating, so only the label's words changed; the rules didn't.
+
+Each of S1–S4 and S6–S9 gives a short reason, such as "Kalshi doesn't move first" or "No Kalshi move of 2 pts or more in the last 2 hours". When the lead's |r| is below 0.10 (as shown, to two decimals), the signal adds that Kalshi's moves explain only a tiny part of the stock's later moves. The signal is worked out at the window's end, so a frozen link gives the same signal, and a live window's signal changes as new data comes in.
 
 ### Checking the signal by simulation
 
@@ -684,8 +688,8 @@ The card sits above the Research card, for a single market and for a whole event
   - **Does Kalshi move first?** No, Kalshi first, Stock first, or Can't tell, from the corrected lead-lag results: a lag counts when its Benjamini–Hochberg p is under 0.05. Both sides passing, or too little data, is Can't tell.
 - **Why it's rated <level>** (folded): the reason in full and the main test's r, 95% range, and p-value as the page prints them; **How much to trust it** (the fragility result and how often its warning comes on by chance at this window, the sample, a short window or few moves, where Kalshi's history came from, whether the numbers are live or frozen, and any calibration note: Strong at 90 days hourly, daily data over long windows, and settings that weren't simulated); the size and the move-first answer in full, including that moving together in the same hour isn't predicting; and **How the rating works** (the rules and the simulation results, in words). Each fact is said once.
 - **The experimental signal,** under the tiles, in a bordered panel (`components/plain/SignalPanel.tsx`; the rules are [above](#the-experimental-signal)):
-  - **The label and its level:** **Leans Buy vs. SPY**, **Leans Sell vs. SPY** (naming the benchmark in use), or **Hold: no signal**, with its evidence level beside it in the badge's ink ramp (Strong, Moderate, or Weak evidence, No clear lead, No clear link, Not enough data, or No rating). A lean is set larger and in the brightest ink, a hold smaller and dimmer; there's no hue at all (no green or red, and neither Kalshi's blue nor the stock's orange). The label is a live region, so a screen reader hears "Checking…" turn into the signal.
-  - **The reason,** in one sentence: why it holds ("Kalshi doesn't move first: no time shift with Kalshi first passed the corrected test."), or what a lean means here ("Kalshi rose 3.0 points in the last 2 hours. In this window, TLT tended to rise against SPY in the 2 hours after moves like that.").
+  - **The label and its level:** **Leans Buy vs. SPY**, **Leans Sell vs. SPY** (naming the benchmark in use), or **No signal**, with its evidence level beside it in the badge's ink ramp (Strong, Moderate, or Weak evidence, No clear lead, No clear link, Not enough data, or No rating). A lean is set larger and in the brightest ink, No signal smaller and dimmer; there's no hue at all (no green or red, and neither Kalshi's blue nor the stock's orange). The label is a live region, so a screen reader hears "Checking…" turn into the signal.
+  - **The reason,** in one sentence: why there's no lean ("Kalshi doesn't move first: no time shift with Kalshi first passed the corrected test."), or what a lean means here ("Kalshi rose 3.0 points in the last 2 hours. In this window, TLT tended to rise against SPY in the 2 hours after moves like that.").
   - **Four chips:** **Kalshi moves first** (Yes, by 2 hrs; No; No, the stock does; Both ways; Can't tell), **Stability** (Stable, Fragile, No range, or Checking…), **Recent Kalshi move** (such as +3.0 pts in 2 hrs, or Too late today; "Recent move" for an event, in bp), and **Data** (the window's intervals, as "How much to trust it" counts them).
   - **Track record** (since v0.18.0, `components/plain/trackRecord.ts`), after a thin divider, in the panel's own ink, with no badge or color:
     - the frozen run's verdict and "N signals from M separate market moves";
@@ -708,7 +712,17 @@ The folds are native `<details>` and `<summary>`, so Tab reaches them and Enter 
 
 ### Terms
 
-Twelve terms have definitions of one or two sentences (`components/plain/glossary.ts`): correlation, p-value, confidence interval, market-adjusted, beta, percentage points, basis points, bootstrap, Holm and Benjamini–Hochberg, fragile, lead-lag, and expected rate change. The first use of each in the card is marked with a dotted underline, as are a few places on the rest of the page where the term is plain text: beta, market-adjusted, the primary test's p-value, the fragile flag and the bootstrap, the lead-lag card's title and Holm, and correlation. The event panel's and the scan banner's wording is built in code, so it isn't marked; the card marks "expected rate change" itself. A marker is a few words at most, since a browser never breaks a button across lines.
+Fifteen terms have definitions of one to three short sentences (`components/plain/glossary.ts`): correlation, p-value, confidence interval, market-adjusted, beta, intercept (alpha), percentage points, basis points, bootstrap, Holm and Benjamini–Hochberg, fragile, lead-lag, and each event's expected value: the expected rate change (Fed), the expected monthly CPI change, and the expected monthly jobs number. The first use of each in the card is marked with a dotted underline. So are places on the rest of the page where the term is plain text:
+
+- beta and intercept (alpha) on the Market adjustment card, and market-adjusted in Research's summary;
+- the primary test's p-value, the fragile flag, and the bootstrap;
+- the lead-lag card's title and Holm, and correlation in the footer;
+- the rolling correlation's subtitle (correlation, market-adjusted);
+- the event study's 95% intervals, BH-adjusted p, and 95% CI;
+- the pp in the Kalshi panel's 1h change, and the scan form's Holm and Benjamini–Hochberg;
+- the event panel's caption and the scan banner, marked from their text, so a CPI or jobs event links its own expected value, not the Fed's (since v0.19.1 and v0.20.1).
+
+A marker is a few words at most, since a browser never breaks a button across lines. The intercept was labeled "Alpha" until v0.20.1: it's where the fitted line crosses zero, not a sign of beating the market, and its entry says so.
 
 - **Hover or focus** shows the definition; **a tap or click** keeps it open; **Escape, a tap elsewhere, or moving focus away** closes it. The open and close rules are a pure reducer (`components/plain/Term.tsx`), tested without a browser.
 - **The definition is in a live region,** so a screen reader announces it when it opens, and the marked term is a real button, reachable with Tab.
@@ -717,7 +731,7 @@ Twelve terms have definitions of one or two sentences (`components/plain/glossar
 ### How it's checked
 
 - **The numbers are the page's.** `components/plain/accuracy.test.tsx` renders 14 analysis pages from the fake world: markets and events, at the default 90 days hourly and other settings, at 7 days, and with a stock that is its own benchmark. The card must be the summary built from the same rows and settings, and every number in it, tiles included, must be printed elsewhere on the page. The tiles must also say what the page's own results say: the rating, the regression's size and range rescaled, whether the range includes zero, and the corrected lags. The only exceptions are declared, and each is checked against its source: a size rescaled to 10 pp or 25 bp (consistent with the page's per-unit figure), a lag's count of hours, and the rating's own thresholds and simulation figures. The fake world's stocks don't move with Kalshi, so test symbols whose price follows one market (`linkSymbol` in `lib/history/test-world.ts`) reach Strong, Moderate, Weak, and the lead-lag sentences on the real page. `scan-accuracy.test.tsx` does the same for 5 scans, reaching Not enough data, Nothing stood out, Weak, and Strong, and checks that the tiles are the counts the card prints below them. Both check that the report's first section says what the card says, part by part, folded parts included, and that the disclaimer (the signal's on an analysis, the scan's own on a scan) appears once in the whole report. The experimental signal is worked out again from the page's own results (its rule, label, and level, a lean naming the page's benchmark and never above the badge), and its recent move from the page's own changes; two more pages use symbols linked to a market in the same hour and an hour later, reaching a stable Moderate lead that holds for no recent move and a fragile one right after a move. 180D, 1Y, and All can't be rendered statically (their rows load in an effect), so `summary.test.ts` summarizes a 180-day window's own results (124 sessions, computed as the panel computes them), and the wording tests cover the 1Y and All settings.
-- **No trading language outside the signal, and short sentences.** `components/plain/language.test.ts` runs every wording path: each rating rule and each signal rule for a market and an event at six settings, a scan in every state, the glossary, how the rating works, and the report sections. This covers the questions, verdicts, tile labels and notes, fold titles, and the signal's label, reason, chips, rules, and disclaimer. Changed on purpose in v0.17.0: "buy", "sell", and "hold" may appear only inside the signal's exact labels ("Leans Buy vs. <benchmark>", "Leans Sell vs. <benchmark>", "Hold: no signal", with the page's own benchmark), and "signal" only in the signal and the scan's one sentence about it; "hold" is otherwise allowed only in three plain phrases ("hold fixed", "hold the true value", "holds only"); "opportunity", "recommend", "profit", "guaranteed", and "should" are banned everywhere, in any form. The signal's disclaimer appears exactly once on every analysis card, and a scan's "not a prediction … or financial advice" sentence once on every scan. None may say "odds". No sentence may run over 25 words ("vs." doesn't end one), and each card, its signal included, must be at a Flesch–Kincaid grade of 9 or lower (numbers, tickers, and Kalshi's labels count as one plain word).
+- **No trading language outside the signal, and short sentences.** `components/plain/language.test.ts` runs every wording path: each rating rule and each signal rule for a market and an event at six settings, a scan in every state, the glossary, how the rating works, and the report sections. This covers the questions, verdicts, tile labels and notes, fold titles, and the signal's label, reason, chips, rules, and disclaimer. Changed on purpose in v0.17.0, and again in v0.20.1: "buy" and "sell" may appear only inside the signal's exact labels ("Leans Buy vs. <benchmark>" and "Leans Sell vs. <benchmark>", with the page's own benchmark), "hold" not at all in the signal (its label for no lean is "No signal"), and "signal" only in the signal and the scan's one sentence about it; "hold" is otherwise allowed only in three plain phrases ("hold fixed", "hold the true value", "holds only"); "opportunity", "recommend", "profit", "guaranteed", and "should" are banned everywhere, in any form. The signal's disclaimer appears exactly once on every analysis card, and a scan's "not a prediction … or financial advice" sentence once on every scan. None may say "odds". No sentence may run over 25 words ("vs." doesn't end one), and each card, its signal included, must be at a Flesch–Kincaid grade of 9 or lower (numbers, tickers, and Kalshi's labels count as one plain word).
 - **Keyboard and screen readers.** `components/plain/card.test.tsx` renders the card at every wording path. Each tile must be a label with its values, the folds must be exactly the signal's rules (on an analysis), the reasons, and the glossary, with nothing else to press in their titles, and the badge must say the level in words or not be there at all. No badge may use a color that reads as a direction or as a series, and each level must look different beyond its words. The signal panel sits between the tiles and the folds on every analysis card and on no scan; its label and level are one live region, its chips and reason are in the open, and its disclaimer is its last line. The limits must be the card's last line, always in view.
 - **The gauge draws the page's numbers.** The accuracy tests read the needle and the band's ends back from the card's SVG and require the page's r and range to within 0.001 (the drawing rounds its coordinates to 0.1 units), with the label giving them as the page prints them. A positive control moves r or either end by 0.01, or names another r, and must be caught. `components/plain/gauge.test.ts` checks the geometry and the cut at the scale's edges, and the wording at every path: the headline's size word, "close to no link" exactly when the range reaches zero, and nothing beyond the badge. The language checks above cover the gauge's line, note, and label. `gauge-colors.test.ts` computes each contrast from `app/globals.css` and the report's palette. The licensing test finds the gauge in every report it searches for prices; its coordinates are rounded to 0.1, as the other report charts' are, so none can read as a price.
 - **The rest of the page is unchanged.** The card sits in its own `<section data-plain-english>` (the attribute keeps the old name, so the pins' test file didn't change) in the Research card's place among the panel's children, so React's ids for the cards below don't move. The page pins (`components/research/page-pins.test.tsx`) leave the card out and read a closed term marker back as its text, and every pin passes unchanged.
@@ -955,17 +969,21 @@ lib/
   kalshi/             Kalshi API client, market search index, normalized types (server-only)
   market-data/        Twelve Data client, symbol lists and search, popular symbols, research benchmarks (server-only)
   history/            Research's data: stored history first, live for the rest; windows that end at a close
-  expected/           Whole events: supported series, outcome values, the E(t) engine, and its read path
+  expected/           Whole events: supported series, outcome values, the E(t) engine and the CPI and jobs ladders, release dates, its read path, and the start screen's examples
   store/              Data store: connections per role, migrations, runs and coverage, the watchlist
   collect/kalshi/     Kalshi collector: market discovery, candle windows, coverage, gap repair
   scan/               A scan's candidates (one per event), prices over its span, and each candidate's rows as its page builds them
   report/             Reports as plain data, their Markdown and printable HTML, SVG charts, and the build's version and commit
-  analytics/          Pure metric, alignment, research, regression, and significance-test functions (and the CSV export)
+  analytics/          Pure metric, alignment, research, regression, and significance-test functions (and the CSV export), the signal's rules, and the simulations
+  track-record/       The signal's track record: the walk-forward replay, its meeting periods and checks, and the frozen results (results-v1.json)
   search/             Search contract: result types, query validation, error responses
   validation.ts       Ticker input validation
   format.ts           Number and date formatting
 db/                   Data store migrations and setup (db/README.md)
-scripts/              collect-kalshi, migrate, and watchlist (pnpm collect:kalshi, db:migrate, db:watchlist); check-expected-value; bench-research and bench-scan
+docs/                 prereg/ (each series' rules and the track record's, fixed before any stock data or result) and scoping/ (which series to add)
+scripts/              collect-kalshi, migrate, and watchlist (pnpm collect:kalshi, db:migrate, db:watchlist); check-expected-value; bench-research and bench-scan;
+                      measure-windows, measure-cpi, and measure-payrolls (Kalshi-only measurements behind the default window and the CPI and jobs rules);
+                      track-record-inventory and track-record-run (the track record's inventory and its one run); simulations-needed.sh (whether CI runs the simulations)
 proxy.ts              Sends requests without a session to /login (API routes get a 401)
 ```
 

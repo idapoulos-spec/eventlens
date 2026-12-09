@@ -10,9 +10,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Working in parallel
 
-The data store (see `db/README.md`) is built on parallel branches, one per area below, each in its own git worktree, after the foundation branch (`feat/store-foundation`) merges. Stay inside your area. If you need a change anywhere else, don't make it: stop and describe the change you need.
+The data store (see `db/README.md`) was built on parallel branches, one per area below, each in its own git worktree, after the foundation branch (`feat/store-foundation`) merged. Stay inside your area. If you need a change anywhere else, don't make it: stop and describe the change you need.
 
-### File ownership
+**History (2026-12-09).** The data store's parallel build is over: areas A and C merged in v0.9.0 on 2026-10-09. Area B, stock collection, is still **on hold** until Twelve Data confirms storing its data is allowed. Only the rules about working side by side ended with the build: staying inside an area, the ownership table below, only area C changing what existing exports do, "Everything else is shared", and not editing `README.md`, `package.json`, or `pnpm-lock.yaml` on a parallel branch. Every other rule in this file still applies as written, including the frozen contracts, the tests, file-path imports, the dependency rule, Neon branches and secrets, the Twelve Data limits, the dev servers, CI, and merging and tagging.
+
+### File ownership (history)
 
 | Area | Dev port | Owns |
 | --- | --- | --- |
