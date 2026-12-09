@@ -57,6 +57,11 @@ describe("a jobs event's panel", () => {
     expect(text(event())).toContain("So E understates extreme months");
   });
 
+  it("links its own glossary entry, and no other", () => {
+    const marks = [...renderToStaticMarkup(<EventPanel event={event()} />).matchAll(/<span data-term=""[^>]*><button[^>]*>([^<]*)</g)].map((m) => m[1]);
+    expect(marks).toEqual(["expected monthly jobs number"]);
+  });
+
   it("says there's no exact-value market to check against", () => {
     expect(text(event())).toContain("Kalshi has no market on the exact number, so there’s nothing to check E against.");
   });

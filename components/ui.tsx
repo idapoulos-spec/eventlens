@@ -36,7 +36,7 @@ export function Stat({
   detail,
   size = "md",
 }: {
-  label: string;
+  label: ReactNode;
   value: ReactNode;
   detail?: ReactNode;
   size?: "md" | "lg";
@@ -51,7 +51,7 @@ export function Stat({
 }
 
 /** Signed change with an arrow, so direction never relies on color alone. */
-export function Delta({ value, formatted }: { value: number | null; formatted: string }) {
+export function Delta({ value, formatted }: { value: number | null; formatted: ReactNode }) {
   if (value === null) return <span className="text-ink-muted">{formatted}</span>;
   const tone = value > 0 ? "text-up" : value < 0 ? "text-down" : "text-ink-secondary";
   const arrow = value > 0 ? "▲" : value < 0 ? "▼" : "■";

@@ -1,6 +1,7 @@
 import type { ProbabilitySource } from "@/lib/analytics";
 import type { ChangeUnavailable, KalshiChange, KalshiOverview, MarketPhase, PointSource } from "@/lib/kalshi";
 import { formatCents, formatCompact, formatDateTime, formatProbability, formatSigned } from "@/lib/format";
+import { Term } from "./plain/Term";
 import { Card, Delta, Notice, Stat } from "./ui";
 
 const SOURCE_LABEL = {
@@ -62,7 +63,7 @@ function methodNote(current: ProbabilitySource, then: PointSource | null): strin
   return `Methods differ: ${METHOD_LABEL[current]} now, ${METHOD_LABEL[then]} then`;
 }
 
-function ChangeStat({ label, change, source }: { label: string; change: KalshiChange; source: ProbabilitySource }) {
+function ChangeStat({ label, change, source, linkUnit = false }: { label: string; change: KalshiChange; source: ProbabilitySource; linkUnit?: boolean }) {
   const note = methodNote(source, change.fromSource);
   const detail =
     change.from !== null ? (
@@ -73,7 +74,17 @@ function ChangeStat({ label, change, source }: { label: string; change: KalshiCh
     ) : change.unavailable ? (
       CHANGE_NOTE[change.unavailable]
     ) : undefined;
-  return <Stat label={label} value={<Delta value={change.pp} formatted={formatSigned(change.pp, 1, " pp")} />} detail={detail} />;
+  // The first change links "pp" to the glossary's percentage points.
+  const formatted =
+    linkUnit && change.pp !== null ? (
+      <span>
+        {`${formatSigned(change.pp, 1)} `}
+        <Term id="percentage-points">pp</Term>
+      </span>
+    ) : (
+      formatSigned(change.pp, 1, " pp")
+    );
+  return <Stat label={label} value={<Delta value={change.pp} formatted={formatted} />} detail={detail} />;
 }
 
 /** Flags a probability taken from the last trade, which may be long out of date, rather than live quotes. */
@@ -189,7 +200,7 @@ export function KalshiPanel({ data }: { data: KalshiOverview }) {
                 : `Traded ${formatDateTime(data.lastTradeAt)}`
           }
         />
-        <ChangeStat label="1h change" change={data.change1h} source={data.probabilitySource} />
+        <ChangeStat label="1h change" change={data.change1h} source={data.probabilitySource} linkUnit />
         <ChangeStat label="24h change" change={data.change24h} source={data.probabilitySource} />
         <Stat
           label="Uncertainty"

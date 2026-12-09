@@ -13,6 +13,7 @@ import { TickerForm, type PageView } from "@/components/TickerForm";
 import { Notice } from "@/components/ui";
 import { ANALYSIS_LIMIT_SUMMARY, checkAnalysisRateLimit } from "@/lib/analysis-rate-limit";
 import { isAccessGateOn, requirePageSession } from "@/lib/auth/server";
+import { nextExamples } from "@/lib/expected/examples";
 import { supportedEvent } from "@/lib/expected/series";
 import { parseResearchLink, type ResearchView } from "@/lib/history/window";
 import { formatDateTime, formatWait } from "@/lib/format";
@@ -102,6 +103,8 @@ export default async function Home({ searchParams }: PageProps<"/">) {
             initialStock={stock.ok ? stock.value : (rawStock ?? "")}
             initialKalshi={kalshi.ok ? kalshi.value : (rawKalshi ?? "")}
             view={view}
+            // Looked up only where the examples show (not under an analysis), and streamed in: the page never waits for Kalshi.
+            examples={view === "analysis" ? undefined : nextExamples()}
           />
         </div>
 
@@ -190,7 +193,7 @@ const FEATURES = [
   {
     dot: "bg-series-kalshi",
     title: "Kalshi market",
-    text: "Implied probability, bid and ask, 1h and 24h change, and an uncertainty score.",
+    text: "The chance, bid and ask, 1h and 24h change, and an uncertainty score. A Fed decision, CPI, or jobs event is read as one expected value across every outcome.",
   },
   {
     dot: "bg-series-stock",
@@ -199,8 +202,23 @@ const FEATURES = [
   },
   {
     dot: "bg-linear-to-r from-series-kalshi from-50% to-series-stock to-50%",
-    title: "Comparison",
-    text: "Probability change against stock return, hour by hour over the last 7 days.",
+    title: "Charts",
+    text: "Kalshi’s chance against the stock’s return, hour by hour over the last 7 days, plus the chance’s history and about 3 months of daily closes.",
+  },
+  {
+    dot: "bg-series-correlation",
+    title: "Research",
+    text: "Whether Kalshi’s moves line up with the stock’s, from 7 days to a market’s whole life: lead-lag, rolling correlation, and an event study, with significance tests built for this data.",
+  },
+  {
+    dot: "bg-ink-muted",
+    title: "The bottom line",
+    text: "A short answer in everyday words, with an evidence rating from Not enough data to Strong. Fed decisions also get an experimental signal and its track record.",
+  },
+  {
+    dot: "bg-ink-muted",
+    title: "Scan",
+    text: "One stock against many Kalshi events at once, corrected for testing many things at once, as leads to look into.",
   },
 ];
 
@@ -208,6 +226,10 @@ function EmptyState() {
   return (
     <section className="rounded-xl border border-dashed border-border px-5 py-7 sm:px-8 sm:py-9">
       <h2 className="text-sm font-semibold text-ink">Pick a stock and a Kalshi market to compare</h2>
+      <p className="mt-1.5 max-w-2xl text-sm text-ink">
+        EventLens checks whether stock prices moved with the chances on Kalshi, a US exchange where people trade on the outcome
+        of real-world events such as Fed decisions.
+      </p>
       <p className="mt-1.5 max-w-2xl text-sm text-ink-secondary">
         Market tickers appear in Kalshi market URLs and look like{" "}
         <span className="font-mono break-all text-ink">KXFEDDECISION-26OCT-H25</span>. A Fed decision event ticker, such as{" "}

@@ -66,7 +66,8 @@ describe("a CPI event's panel", () => {
 
   it("marks its terms, as the cards do: each once, with the text around them unchanged", () => {
     const marks = (e: EventAnalysis) => [...renderToStaticMarkup(<EventPanel event={e} />).matchAll(/<span data-term=""[^>]*><button[^>]*>([^<]*)</g)].map((m) => m[1]);
-    expect(marks(event())).toEqual(["bp"]);
+    // Since v0.20.1 the CPI value links its own glossary entry, as the Fed's does.
+    expect(marks(event())).toEqual(["expected monthly CPI change", "bp"]);
     expect(marks(event({ ladder: null, label: "the expected rate change" }))).toEqual(["expected rate change", "bp"]);
     expect(text(event())).toContain("Changes are in basis points: 1 bp is 0.01 percentage points. Changes compare with the hourly value");
   });

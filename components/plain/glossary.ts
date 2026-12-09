@@ -8,13 +8,16 @@ export type TermId =
   | "confidence-interval"
   | "market-adjusted"
   | "beta"
+  | "alpha"
   | "percentage-points"
   | "basis-points"
   | "bootstrap"
   | "holm-bh"
   | "fragile"
   | "lead-lag"
-  | "expected-rate-change";
+  | "expected-rate-change"
+  | "expected-cpi-change"
+  | "expected-jobs-number";
 
 export interface GlossaryEntry {
   id: TermId;
@@ -64,8 +67,15 @@ export const GLOSSARY: GlossaryEntry[] = [
     phrases: [],
   },
   {
+    id: "alpha",
+    term: "Intercept (alpha)",
+    definition:
+      "Where the fitted line crosses zero: the stock’s average move per hour or day when the benchmark doesn’t move. It comes out of the same fit as beta. It doesn’t mean the stock beat the market, and it isn’t a forecast.",
+    phrases: [],
+  },
+  {
     id: "percentage-points",
-    term: "Percentage points",
+    term: "Percentage points (pp)",
     definition: "The plain difference between two percentages. Going from 40% to 50% is a rise of 10 percentage points.",
     phrases: ["percentage-point"],
   },
@@ -103,10 +113,24 @@ export const GLOSSARY: GlossaryEntry[] = [
   },
   {
     id: "expected-rate-change",
-    term: "Expected rate change",
+    term: "Expected rate change (Fed)",
     definition:
-      "Kalshi’s prices for every possible Fed decision, put together into one number. It’s the change in the Fed’s rate that the market expects, in basis points.",
+      "Used for Fed decision events. Kalshi’s prices for every possible outcome of one Fed meeting, put together into one number. It’s the change in the Fed’s rate that the market expects, in basis points.",
     phrases: ["expected rate change"],
+  },
+  {
+    id: "expected-cpi-change",
+    term: "Expected monthly CPI change",
+    definition:
+      "Used for monthly CPI events. CPI, the consumer price index, tracks how much prices rose in a month. Kalshi’s prices for each “above” market are put together into the rise the market expects, in percent.",
+    phrases: ["expected monthly CPI change"],
+  },
+  {
+    id: "expected-jobs-number",
+    term: "Expected monthly jobs number",
+    definition:
+      "Used for monthly jobs events. The jobs number is how many jobs US employers added in a month, as first reported. Kalshi’s prices for each “above” market are put together into the number the market expects, in thousands.",
+    phrases: ["expected monthly jobs number"],
   },
 ];
 

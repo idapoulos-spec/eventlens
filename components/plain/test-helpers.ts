@@ -124,7 +124,10 @@ const TRADING = "buy(?:s|ing)?|sell(?:s|ing)?|hold(?:s|ing)?";
  * in three fixed phrases (ORDINARY_HOLD), which are taken out before matching.
  */
 export const BANNED = new RegExp(`\\b(?:${TRADING}|signal(?:s|ed|ing|led|ling)?|${ALWAYS})\\b`, "gi");
-/** Inside the experimental signal: "Buy", "Sell", and "Hold" only in its exact labels, which are taken out before matching. */
+/**
+ * Inside the experimental signal: "Buy" and "Sell" only in its exact labels, which are taken out before
+ * matching, and "Hold" nowhere (since v0.20.1 the label for no lean is "No signal", not "Hold: no signal").
+ */
 export const SIGNAL_BANNED = new RegExp(`\\b(?:${TRADING}|${ALWAYS})\\b`, "gi");
 
 /** "Hold" as a plain verb, where the card uses it: not about trading. */

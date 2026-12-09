@@ -352,7 +352,7 @@ describe("the bottom-line card's numbers are its page's", () => {
     stubWorld([MOVING_MARKET]);
     const page = await marketPage(deps, "LNK16", MOVING_MARKET.ticker, { window: null, resolution: null });
     const { input, summary } = summaryFor(page, "LNK16", MOVING_MARKET.ticker, { choice: 90, resolution: "hourly" });
-    expect(summary.signal).toMatchObject({ rule: "no_move", text: "Hold: no signal", levelText: "Moderate evidence" });
+    expect(summary.signal).toMatchObject({ rule: "no_move", text: "No signal", levelText: "Moderate evidence" });
     expect(summary.signal!.chips.map((c) => c.value)).toEqual(["Yes, by 1 hr", "Stable", "0.0 pts in 1 hr", expect.stringMatching(/^\d+ hrs$/)]);
     expectCardMatchesPage(page.html, input, summary);
   });
