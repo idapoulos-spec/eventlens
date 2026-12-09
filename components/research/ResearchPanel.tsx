@@ -784,7 +784,10 @@ function useFreezeControl({
         <button type="button" onClick={load} className={CONTROL_BUTTON}>
           Load as of then
         </button>
-        <span className="text-ink-muted">Reloads the analysis with the windows ending then: about 5 Twelve Data credits, like any analysis.</span>
+        <span className="text-ink-muted">
+          Reloads the analysis with the windows ending then. Like any analysis, that uses 3 or 5 Twelve Data credits: each credit is one
+          request for stock prices, from a limited daily allowance.
+        </span>
         {error && <span className="text-down">{error}</span>}
       </div>
     ),

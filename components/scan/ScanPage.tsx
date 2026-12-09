@@ -184,22 +184,28 @@ export function ScanPage({ initial }: { initial: ScanLink }) {
           </div>
 
           {source === "series" && (
-            <div className="flex flex-wrap items-end gap-4">
-              <label className="text-xs font-medium text-ink-secondary">
-                Series ticker
-                <input value={series} onChange={(e) => setSeries(e.target.value.toUpperCase())} className="mt-1.5 block w-56 rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-ink" />
-              </label>
-              <label className="flex items-center gap-2 pb-2 text-sm text-ink-secondary">
-                <input type="checkbox" checked={settled} onChange={(e) => setSettled(e.target.checked)} />
-                Also its stored settled events
-              </label>
+            <div>
+              <div className="flex flex-wrap items-end gap-4">
+                <label className="text-xs font-medium text-ink-secondary">
+                  Series ticker
+                  <input value={series} onChange={(e) => setSeries(e.target.value.toUpperCase())} className="mt-1.5 block w-56 rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-ink" />
+                </label>
+                <label className="flex items-center gap-2 pb-2 text-sm text-ink-secondary">
+                  <input type="checkbox" checked={settled} onChange={(e) => setSettled(e.target.checked)} />
+                  Also its stored settled events
+                </label>
+              </div>
+              <SeriesHint />
             </div>
           )}
           {source === "stored" && (
-            <label className="text-xs font-medium text-ink-secondary">
-              Series (optional; empty for every stored event)
-              <input value={series} onChange={(e) => setSeries(e.target.value.toUpperCase())} className="mt-1.5 block w-56 rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-ink" />
-            </label>
+            <div>
+              <label className="text-xs font-medium text-ink-secondary">
+                Series (optional; empty for every stored event)
+                <input value={series} onChange={(e) => setSeries(e.target.value.toUpperCase())} className="mt-1.5 block w-56 rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm text-ink" />
+              </label>
+              <SeriesHint />
+            </div>
           )}
           {source === "tickers" && (
             <div className="grid gap-3">
@@ -603,6 +609,17 @@ function Timings({ snap }: { snap: ScanSnapshot }) {
     <p className="mt-3 text-xs text-ink-muted">
       Prices in {seconds(t.prices)} ({snap.prices?.requests ?? 0} Twelve Data {snap.prices?.requests === 1 ? "request" : "requests"}); first result after {seconds(t.firstResult)}; every candidate in after {seconds(t.finished)};
       leave-one-out done after {seconds(t.leaveOneOut)}. Kalshi load {seconds(mean(t.loads))} on average; compute {mean(t.computes)?.toFixed(0) ?? "—"} ms per candidate; the page never went more than {t.longestSlice.toFixed(0)} ms without the main thread.
+    </p>
+  );
+}
+
+/** What a series ticker is, under the field that takes one. */
+function SeriesHint() {
+  return (
+    <p className="mt-1.5 text-xs text-ink-muted">
+      A series is Kalshi’s name for a run of repeating events: <span className="font-mono text-ink-secondary">KXFEDDECISION</span> (Fed
+      decisions), <span className="font-mono text-ink-secondary">KXCPI</span> (monthly CPI), or{" "}
+      <span className="font-mono text-ink-secondary">KXPAYROLLS</span> (monthly jobs).
     </p>
   );
 }
