@@ -4,7 +4,7 @@ import { MAX_SCAN_CANDIDATES } from "@/lib/analytics/scan";
 import { LADDERS } from "@/lib/expected/ladders";
 import { findEvent } from "@/lib/expected/load";
 import { beforeRelease } from "@/lib/expected/releases";
-import { supportedEvent } from "@/lib/expected/series";
+import { ladderKindOf, supportedEvent } from "@/lib/expected/series";
 import { LIVE } from "@/lib/fetch-cache";
 import { findKalshiMarket } from "@/lib/history/market";
 import { readStore, storeOn } from "@/lib/history/store";
@@ -77,7 +77,8 @@ export function eventCandidate(event: { ticker: string; series: string | null; t
   const markets = supported?.ladder ? beforeRelease(event.markets) : event.markets;
   if (markets.length === 0) return fail("no_markets", "Kalshi lists no markets for this event, so there's nothing to test.");
   if (supported) {
-    const leftOut = supported.ladder ? LADDERS[supported.ladder].listedExclusion(ticker, markets.length) : null;
+    const kind = ladderKindOf(supported);
+    const leftOut = kind ? LADDERS[kind].listedExclusion(ticker, markets.length) : null;
     if (leftOut) return fail("left_out", leftOut);
     const closes = markets.map((m) => time(m.close_time)).filter((t): t is number => t !== null);
     const opens = markets.map((m) => time(m.open_time)).filter((t): t is number => t !== null);

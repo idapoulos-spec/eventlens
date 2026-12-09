@@ -5,7 +5,7 @@ import { nonIncreasing, plainRepair } from "./isotonic";
 import { currentLadder, ladderAt, ladderValue } from "./ladder";
 import { enoughPayrollsCoverage, JUMP_RULES, mapPayrolls, mapPayrollsRung, PAYROLLS_CHOICES, PAYROLLS_TICK, payrollsBuckets, payrollsCoverage, repeatEndGaps, reportedThousands, type PayrollsContract } from "./payrolls";
 import { closeBeforeRelease } from "./releases";
-import { isFedDecision, PAYROLLS_MONTHLY, supportedEvent } from "./series";
+import { CPI_MONTHLY, FED_DECISION, isFedDecision, ladderKindOf, PAYROLLS_MONTHLY, supportedEvent } from "./series";
 import { eventVariable, openingResolution, settingsOf } from "./variable";
 
 /** A market as Kalshi words it today (KXPAYROLLS-26NOV-T200000). */
@@ -223,6 +223,15 @@ describe("the jobs series", () => {
     for (const t of ["KXPAYROLLS-26DEC", "PAYROLLS-24MAR", "PROLLS-23JUN", "PROLLS-23DECB"]) expect(supportedEvent(t), t).toBe(PAYROLLS_MONTHLY);
     for (const t of ["KXPAYROLLS-26DEC-T50000", "KXPROLLS-23JAN", "KXUSNFP-26MAY08", "PAYROLLS-24MARB", "KXPAYROLLS", "XPAYROLLS-26DEC"]) expect(supportedEvent(t), t).toBeNull();
     expect(isFedDecision("KXPAYROLLS-26DEC")).toBe(false);
+  });
+
+  it("is a ladder with its own rules, while CPI's entry stays as it was", () => {
+    expect(PAYROLLS_MONTHLY).toMatchObject({ ladder: true, ladderKind: "payrolls" });
+    expect(ladderKindOf(PAYROLLS_MONTHLY)).toBe("payrolls");
+    expect(CPI_MONTHLY.ladder).toBe(true);
+    expect("ladderKind" in CPI_MONTHLY).toBe(false);
+    expect(ladderKindOf(CPI_MONTHLY)).toBe("cpi");
+    expect(ladderKindOf(FED_DECISION)).toBeNull();
   });
 
   it("opens Research on daily results, at the measured jump sizes", () => {

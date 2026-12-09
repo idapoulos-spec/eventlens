@@ -83,8 +83,8 @@ describe("what Research studies", () => {
   });
 
   it("covers CPI events, not single strikes or other CPI series", () => {
-    expect(supportedEvent("KXCPI-26NOV")?.ladder).toBe("cpi");
-    expect(supportedEvent("CPI-23MAY")?.ladder).toBe("cpi");
+    expect(supportedEvent("KXCPI-26NOV")?.ladder).toBe(true);
+    expect(supportedEvent("CPI-23MAY")?.ladder).toBe(true);
     for (const t of ["KXCPI-26NOV-T0.3", "KXCPICORE-26NOV", "KXCPIYOY-26NOV", "KXECONSTATCPI-26NOV"]) expect(supportedEvent(t), t).toBeNull();
   });
 });

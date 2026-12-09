@@ -15,11 +15,15 @@ export interface ExpectedSeries {
   /** What the expected value is, in a sentence: "the expected rate change". */
   label: string;
   /**
-   * The markets are a ladder ("above 0.2%", "above 50,000") rather than exclusive outcomes, so
-   * ladder.ts values them, by this ladder's rules. CPI's numbers are kept in `unit` (hundredths of a
-   * point) and shown as a percentage; the jobs ladder's are in thousands of jobs.
+   * The markets are a ladder ("above 0.2%") rather than exclusive outcomes, so ladder.ts values them.
+   * Its numbers are kept in `unit` (hundredths of a point) and shown as a percentage.
    */
-  ladder?: LadderKind;
+  ladder?: true;
+  /**
+   * Which ladder's rules and words apply (ladders.ts) when it isn't CPI's, the first ladder: the jobs
+   * ladder's numbers are in thousands of jobs.
+   */
+  ladderKind?: Exclude<LadderKind, "cpi">;
 }
 
 /**
@@ -40,7 +44,7 @@ export const CPI_MONTHLY: ExpectedSeries = {
   events: /^(KX)?CPI-\d{2}[A-Z]{3}$/,
   unit: "bp",
   label: "the expected monthly CPI change",
-  ladder: "cpi",
+  ladder: true,
 };
 
 /**
@@ -53,10 +57,14 @@ export const PAYROLLS_MONTHLY: ExpectedSeries = {
   events: /^(?:(?:KX)?PAYROLLS-\d{2}[A-Z]{3}|PROLLS-\d{2}[A-Z]{3}B?)$/,
   unit: "thousand jobs",
   label: "the expected monthly jobs number",
-  ladder: "payrolls",
+  ladder: true,
+  ladderKind: "payrolls",
 };
 
 const SERIES: ExpectedSeries[] = [FED_DECISION, CPI_MONTHLY, PAYROLLS_MONTHLY];
+
+/** Which ladder a series is, or null for exclusive outcomes (a Fed decision). */
+export const ladderKindOf = (series: ExpectedSeries): LadderKind | null => (series.ladder ? (series.ladderKind ?? "cpi") : null);
 
 /**
  * A Fed decision event or one of its markets, legacy tickers included. The experimental signal has

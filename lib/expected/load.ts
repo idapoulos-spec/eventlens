@@ -26,7 +26,7 @@ import { currentLadder, ladderAt, type LadderMark, type RungState } from "./ladd
 import { LADDERS, type LadderRules } from "./ladders";
 import { mapEvent } from "./mapping";
 import { beforeRelease } from "./releases";
-import { supportedEvent, type ExpectedSeries } from "./series";
+import { ladderKindOf, supportedEvent, type ExpectedSeries } from "./series";
 import { readStoredHistory, readStoredOutcomes, type StoredHistory, type StoredOutcome } from "./store";
 import type { EventAnalysis, EventOutcome, ExpectedNow, LadderDetails } from "./types";
 
@@ -289,7 +289,10 @@ async function loadHistories(found: FoundEvent, metas: OutcomeMeta[], range: Tim
 }
 
 /** A ladder series' rules (ladders.ts), or null for exclusive outcomes (a Fed decision). */
-const rulesOf = (found: FoundEvent): LadderRules | null => (found.series.ladder ? LADDERS[found.series.ladder] : null);
+function rulesOf(found: FoundEvent): LadderRules | null {
+  const kind = ladderKindOf(found.series);
+  return kind ? LADDERS[kind] : null;
+}
 /** Each outcome's value: a Fed decision's in bp, or a ladder's strike. */
 const mappingOf = (found: FoundEvent) => rulesOf(found)?.map(found.markets) ?? mapEvent(found.markets, found.mutuallyExclusive);
 /** E at each mark: from exclusive outcomes (a Fed decision), or from a ladder, by its rules. */
@@ -343,7 +346,7 @@ export async function loadEvent(found: FoundEvent, fetchedAt = Date.now(), asOf:
     const none = { value: null, from: null, unavailable: "no_current" as const };
     return {
       ...base,
-      ladder: found.series.ladder ? { kind: found.series.ladder, excluded: null, chances: null } : null,
+      ladder: found.series.ladder ? { kind: ladderKindOf(found.series)!, excluded: null, chances: null } : null,
       outcomes: outcomeRows(books, mapping, null, new Map(), null, phase === "open"),
       current: { t: fetchedAt, value: null, sumP: null, openSet: [], missing: "unmapped" },
       change1h: none,
@@ -422,7 +425,7 @@ function ladderDetails(found: FoundEvent, rows: EventOutcome[], marks: LadderMar
   const excluded = listed ?? (loaded ? rules.coverageExclusion(marks, opened, to) : null);
   const open = rows.filter((o) => current?.value != null && current.openSet.includes(o.ticker) && o.p !== null && o.value !== null);
   return {
-    kind: found.series.ladder!,
+    kind: ladderKindOf(found.series)!,
     excluded,
     chances: open.length > 0 ? rules.chances(open.map((o) => o.value!), open.map((o) => o.p!)) : null,
   };
