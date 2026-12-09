@@ -3,8 +3,9 @@
 // the jump sizes, how much the ladder's ends matter, and the cross-checks (the last hour against the
 // reported number, and the KXUSNFP ladder). Kalshi's public API only: no database, no stock data, no
 // secrets. The choices follow the rules fixed in the doc before this script first ran. A second
-// analysis, added after the first run, shows what would change if hours with no quote at all had no
-// value; it isn't adopted.
+// analysis, added after the first run, shows what changes when hours with no quote at all have no
+// value: the rule adopted on 2026-12-07 (section 3). Each event is checked to give the same values
+// under the app's own rule (ladderAt's needsQuote).
 //
 //   pnpm exec tsx --conditions=react-server scripts/measure-payrolls.ts            # everything
 //   pnpm exec tsx --conditions=react-server scripts/measure-payrolls.ts --example  # the doc's worked example only
@@ -335,7 +336,7 @@ async function main() {
   console.log(`\nAll: ${silentTotal} trading hours with a value had no strike quoted, of ${studied.reduce((a, s) => a + s.cover.drop.valid, 0)} with a value; events with any: ${studied.filter((s) => s.by.drop.some((m) => m.value !== null && isTradingHour(m.t) && s.silent.has(m.t))).length}`);
   for (const o of others) console.log(`${o.ticker}: ${[...o.silent].filter(isTradingHour).length} trading hours with no strike quoted`);
 
-  analyse("# If those hours had no value (not adopted)", studied.map(withoutSilent), others, true);
+  analyse("# With those hours left without a value (the rule adopted on 2026-12-07)", studied.map(withoutSilent), others, true);
   console.log(`\n${api.requests} Kalshi requests`);
 }
 

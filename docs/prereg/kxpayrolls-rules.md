@@ -406,8 +406,8 @@ KXUSNFP covers 3 months, using the same rules under drop.
 
 **With those hours left without a value (the rule as adopted).** The script's second analysis:
 - **The choices don't change.** Out-of-order hours are still dropped: hourly ratios are 4.21× and 3.64×, and daily ratios 11.42× and 9.04×. The sizes stay 2 and 20 thousand: 4.8% of hourly changes, and 34 of 37 events with 10 quiet days.
-- **37 events would be studied instead of 40.** PROLLS-23JUN, -23JUL and -23AUG would fall short of 50% coverage, at 46%, 29% and 43%.
-- **No event's median difference between the end rules would reach 20 thousand.**
+- **37 events are studied instead of 40.** PROLLS-23JUN, -23JUL and -23AUG fall short of 50% coverage, at 46%, 29% and 43%.
+- **No event's median difference between the end rules reaches 20 thousand.**
 - **The last hour against the reported number** (31 events): a mean of −17.9, a median of −38.9, and a mean absolute miss of 70.6 under the rule.
 
 **CPI has the same pattern, on a smaller scale.** A Kalshi-only check after these results found 350 of 13,585 trading hours with a value (2.6%) in 27 of CPI's 54 eligible events. Leaving them out changes none of CPI's 42 studied events. CPI's code and rules are unchanged.
@@ -415,5 +415,6 @@ KXUSNFP covers 3 months, using the same rules under drop.
 ### Notes on how this was run
 
 - **Two runs on 2026-12-07.** The second added the check above, and its as-written results matched the first line for line.
+- **A third run on 2026-12-09,** after the rule was adopted, also checked that the app's own rule (`ladderAt` with `needsQuote`) gives every event exactly the values the second analysis uses, under each method. It held for all 40 events, and the output matched the second run line for line apart from one renamed heading: 37 of 42 studied.
 - **Daily rows include holidays.** The app uses the stock's real trading days.
 - **Events still open aren't measured.** That's KXPAYROLLS-26DEC; section 3's rule covers it while it trades.
