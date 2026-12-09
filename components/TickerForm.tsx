@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Suspense, use, useEffect, useRef, useState, type FormEvent } from "react";
+import type { Example } from "@/lib/expected/examples";
 import { validateKalshiTicker, validateStockTicker, type Validated } from "@/lib/validation";
 import { useAnalysisFlow } from "./analysis/AnalysisFlow";
 import { AnalysisLink } from "./analysis/AnalysisLink";
@@ -11,13 +12,6 @@ import { KalshiSearch } from "./search/KalshiSearch";
 import { isKalshiSearchText } from "./search/KalshiSearchModel";
 import { StockSearch } from "./search/StockSearch";
 import { unlistedTickerMatch } from "./search/StockSearchFetch";
-
-export const EXAMPLES = [
-  { stock: "NVDA", kalshi: "KXNASDAQ100Y-26DEC31H1600-T33000", label: "Nasdaq-100 above 33,000 at year-end" },
-  { stock: "JPM", kalshi: "KXFEDDECISION-26OCT-H25", label: "Fed hikes 25bps in October" },
-  { stock: "SPY", kalshi: "KXRECSSNBER-27", label: "US recession in 2027" },
-  { stock: "TLT", kalshi: "KXFEDDECISION-26OCT", label: "Expected Fed move in October (all outcomes)" },
-];
 
 type Field = "stock" | "kalshi";
 
@@ -62,10 +56,13 @@ export function TickerForm({
   initialStock = "",
   initialKalshi = "",
   view = "start",
+  examples,
 }: {
   initialStock?: string;
   initialKalshi?: string;
   view?: PageView;
+  /** The start screen's examples, looked up on the server (lib/expected/examples.ts); they appear when it answers. */
+  examples?: Promise<Example[]>;
 }) {
   const router = useRouter();
   const { pending, load, reload, reveal } = useAnalysisFlow();
@@ -169,25 +166,36 @@ export function TickerForm({
         </p>
       )}
       <RecentAnalyses exclude={view === "analysis" ? current : null} disabled={pending} onPick={pick} />
-      {/* Examples are for getting started, so they give way to results. */}
-      {view !== "analysis" && (
-        <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-ink-muted">Examples</span>
-          {EXAMPLES.map((ex) => (
-            <AnalysisLink
-              key={ex.kalshi}
-              analysis={ex}
-              onPick={pick}
-              disabled={pending}
-              title={`${ex.stock} vs. ${ex.kalshi}`}
-              className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-ink-secondary transition hover:bg-surface-raised hover:text-ink aria-disabled:cursor-wait aria-disabled:opacity-50"
-            >
-              <span className="font-mono text-ink">{ex.stock}</span>
-              <span className="truncate">{ex.label}</span>
-            </AnalysisLink>
-          ))}
-        </div>
+      {/* Examples are for getting started, so they give way to results. The page doesn't wait for them. */}
+      {view !== "analysis" && examples && (
+        <Suspense fallback={null}>
+          <Examples examples={examples} onPick={pick} disabled={pending} />
+        </Suspense>
       )}
+    </div>
+  );
+}
+
+/** The example buttons, once the lookup answers; none at all if it found none. */
+function Examples({ examples, onPick, disabled }: { examples: Promise<Example[]>; onPick: (a: Analysis) => void; disabled: boolean }) {
+  const list = use(examples);
+  if (list.length === 0) return null;
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+      <span className="text-ink-muted">Examples</span>
+      {list.map((ex) => (
+        <AnalysisLink
+          key={ex.kalshi}
+          analysis={{ stock: ex.stock, kalshi: ex.kalshi }}
+          onPick={onPick}
+          disabled={disabled}
+          title={`${ex.stock} vs. ${ex.kalshi}`}
+          className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-ink-secondary transition hover:bg-surface-raised hover:text-ink aria-disabled:cursor-wait aria-disabled:opacity-50"
+        >
+          <span className="font-mono text-ink">{ex.stock}</span>
+          <span className="truncate">{ex.label}</span>
+        </AnalysisLink>
+      ))}
     </div>
   );
 }

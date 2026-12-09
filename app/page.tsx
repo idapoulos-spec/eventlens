@@ -13,6 +13,7 @@ import { TickerForm, type PageView } from "@/components/TickerForm";
 import { Notice } from "@/components/ui";
 import { ANALYSIS_LIMIT_SUMMARY, checkAnalysisRateLimit } from "@/lib/analysis-rate-limit";
 import { isAccessGateOn, requirePageSession } from "@/lib/auth/server";
+import { nextExamples } from "@/lib/expected/examples";
 import { supportedEvent } from "@/lib/expected/series";
 import { parseResearchLink, type ResearchView } from "@/lib/history/window";
 import { formatDateTime, formatWait } from "@/lib/format";
@@ -102,6 +103,8 @@ export default async function Home({ searchParams }: PageProps<"/">) {
             initialStock={stock.ok ? stock.value : (rawStock ?? "")}
             initialKalshi={kalshi.ok ? kalshi.value : (rawKalshi ?? "")}
             view={view}
+            // Looked up only where the examples show (not under an analysis), and streamed in: the page never waits for Kalshi.
+            examples={view === "analysis" ? undefined : nextExamples()}
           />
         </div>
 
