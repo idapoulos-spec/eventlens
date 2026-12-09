@@ -265,7 +265,8 @@ function ModelStats({
           detail={model.betaCi ? `95% CI ${model.betaCi[0].toFixed(2)} to ${model.betaCi[1].toFixed(2)}` : undefined}
         />
         <Stat label="R²" value={model.r2.toFixed(2)} detail={`of ${stockSymbol}’s moves explained`} />
-        <Stat label="Alpha" value={formatAlpha(model.alpha)} detail={`per ${noun[0]}`} />
+        {/* An intercept, not a claim about beating the market: the glossary says so. */}
+        <Stat label={<Term id="alpha">Intercept (alpha)</Term>} value={formatAlpha(model.alpha)} detail={`per ${noun[0]}`} />
         <Stat label="n" value={model.n.toLocaleString("en-US")} detail={`${intervalNoun(resolution)[1]}, ${sample.kind === "loaded" ? "90 days" : sample.label}`} />
       </dl>
       <p className="mt-3 text-xs text-ink-secondary">

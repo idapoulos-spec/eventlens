@@ -1340,9 +1340,20 @@ function RollingCard({
   return (
     <Card
       title="Rolling correlation"
-      subtitle={`${settings.same} correlation over the last ${w} intervals (${settings.rollingSpan})${
-        adjustment ? `, market-adjusted vs. ${adjustment.benchmark}` : ""
-      }`}
+      subtitle={
+        // One text node either side of each term, so the page pins read it back as the same text.
+        <>
+          {`${settings.same} `}
+          <Term id="correlation">correlation</Term>
+          {` over the last ${w} intervals (${settings.rollingSpan})${adjustment ? ", " : ""}`}
+          {adjustment && (
+            <>
+              <Term id="market-adjusted">market-adjusted</Term>
+              {` vs. ${adjustment.benchmark}`}
+            </>
+          )}
+        </>
+      }
     >
       {enough ? (
         <RollingCorrelationChart points={points} daily={resolution === "daily"} />
@@ -1477,7 +1488,7 @@ function EventStudyCard({
         caveats={
           <>
             <strong className="font-medium text-ink-secondary">Exploratory. {eventFamilyText(tests)}</strong>{" "}
-            Shaded: 95% intervals for the average path. Filled dots: bars whose BH-adjusted p is below 5%. Each bar’s test asks
+            Shaded: <Term id="confidence-interval">95% intervals</Term> for the average path. Filled dots: bars whose <Term id="holm-bh">BH-adjusted</Term> p is below 5%. Each bar’s test asks
             whether the paths after jumps differ from the baseline; the whole-path test asks whether they differ anywhere in the
             window (the largest deviation, judged against how large it gets by chance).{" "}
             {method && methodText(method)} A jump’s own volatility counts against it, so a stock that’s merely jumpier around news
@@ -1494,7 +1505,18 @@ function EventStudyCard({
         }
       />
       <ValuesTable
-        head={["Bar", "Rises vs. baseline", "Rises 95% CI", "Rises p (BH)", "Falls vs. baseline", "Falls 95% CI", "Falls p (BH)", "Baseline"]}
+        head={[
+          "Bar",
+          "Rises vs. baseline",
+          <>
+            Rises <Term id="confidence-interval">95% CI</Term>
+          </>,
+          "Rises p (BH)",
+          "Falls vs. baseline",
+          "Falls 95% CI",
+          "Falls p (BH)",
+          "Baseline",
+        ]}
         rows={study.offsets.map((k, i) => [
           formatLag(k, settings.unit),
           ...cell(tests.rises.bars[i]),

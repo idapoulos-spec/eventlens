@@ -1,11 +1,14 @@
 // The bottom line for a monthly CPI event: its own subject, size step, and limits, in the same plain
 // language as every other summary. Every scenario of an event runs with the CPI variable.
 
+import { createElement, Fragment } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { eventVariable } from "@/lib/expected/variable";
 import { analysisScenarios } from "./scenarios";
 import { bottomLine } from "./summary";
 import { bannedIn, cardText, gradeLevel, longest, ODDS, summaryText } from "./test-helpers";
+import { markTerms } from "./Term";
 
 const cpi = eventVariable({ unit: "bp", label: "the expected monthly CPI change", ladder: { excluded: null, chances: null } });
 const scenarios = analysisScenarios().flatMap(({ name, input }) =>
@@ -44,6 +47,15 @@ describe("a CPI event's bottom line", () => {
       expect(text.match(ODDS), name).toBeNull();
       expect(longest(text).words, `${name}: ${longest(text).sentence}`).toBeLessThanOrEqual(25);
       expect(gradeLevel(text), name).toBeLessThanOrEqual(9);
+    }
+  });
+
+  it("links its own glossary entry, not the Fed’s", () => {
+    for (const { name, summary } of scenarios) {
+      const html = renderToStaticMarkup(createElement(Fragment, null, markTerms([summary.question, summary.headline])));
+      const terms = [...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((m) => m[1]);
+      expect(terms, name).toContain("expected monthly CPI change");
+      expect(terms, name).not.toContain("expected rate change");
     }
   });
 });

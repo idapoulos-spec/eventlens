@@ -54,6 +54,9 @@ const ROLLING_SUMMARY =
 /** The Market adjustment card's last sentence, reworded 2026-12-04 from "raises the odds that one result looks significant by chance". */
 const CHANCE_NOTE = "raises the chance that one result looks significant by luck.";
 
+/** The Market adjustment card's "Alpha" figure, relabeled 2026-12-09 so it doesn't read as a claim of beating the market. */
+const INTERCEPT_LABEL = /(<dt class="[^"]*">)Intercept \(alpha\)(<\/dt>)/g;
+
 /** The markup the pins cover: everything but the controls added for studies and reports and the plain-English card, with terms read back as text and reworded sentences as first worded. */
 export function pinnedMarkup(html: string): string {
   return html
@@ -61,7 +64,8 @@ export function pinnedMarkup(html: string): string {
     .replace(/<section data-plain-english[\s\S]*?<\/section>/g, "")
     .replace(TERM_MARKER, "$1")
     .replace(ROLLING_SUMMARY, (_, lead, min, max, latest = "—") => `${lead} from ${min} to ${max} (latest ${latest})`)
-    .replace(CHANCE_NOTE, "raises the odds that one result looks significant by chance.");
+    .replace(CHANCE_NOTE, "raises the odds that one result looks significant by chance.")
+    .replace(INTERCEPT_LABEL, "$1Alpha$2");
 }
 
 let db: TestDb;
@@ -142,6 +146,8 @@ describe("the Research panel's markup is unchanged", () => {
     stubWorld([LIVE_MARKET]);
     const html = await marketMarkup("NVDA", LIVE_MARKET.ticker);
     expect(html).toContain("Same-hour correlation");
+    // The relabeled figure, with its glossary entry.
+    expect(html).toMatch(/<dt class="[^"]*"><span data-term=""[^>]*><button[^>]*>Intercept \(alpha\)<\/button>/);
     expect(html).toMatch(/it ranged between \S+ and \S+ \(latest [+−]\d\.\d\d\)\./);
     expect(html).toContain(CHANCE_NOTE);
     expect(html).not.toMatch(/\bodds\b/i);

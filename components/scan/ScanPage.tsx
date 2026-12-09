@@ -24,7 +24,7 @@ import { APP_COMMIT, APP_VERSION } from "@/lib/report/version";
 import { ScanBottomLine } from "../plain/BottomLineCard";
 import { GLOSSARY_BY_ID, type GlossaryEntry } from "../plain/glossary";
 import { scanBottomLine } from "../plain/summary";
-import { markTerms } from "../plain/Term";
+import { markTerms, Term } from "../plain/Term";
 import { Caption, Flag, fmtR, Segmented } from "../research/parts";
 import { formatCi } from "../research/stats";
 import { KalshiSearch } from "../search/KalshiSearch";
@@ -165,7 +165,14 @@ export function ScanPage({ initial }: { initial: ScanLink }) {
 
   return (
     <div className="grid gap-4 sm:gap-5">
-      <Card title="Scan one stock against many Kalshi events" subtitle="The same primary test on every candidate, then Holm and Benjamini–Hochberg across the whole scan">
+      <Card
+        title="Scan one stock against many Kalshi events"
+        subtitle={
+          <>
+            The same primary test on every candidate, then <Term id="holm-bh">Holm and Benjamini–Hochberg</Term> across the whole scan
+          </>
+        }
+      >
         <div className="grid gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>

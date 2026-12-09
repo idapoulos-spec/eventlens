@@ -72,14 +72,14 @@ export function Caption({ lead, caveats }: { lead: ReactNode; caveats: ReactNode
   );
 }
 
-export function Table({ head, rows }: { head: string[]; rows: string[][] }) {
+export function Table({ head, rows }: { head: ReactNode[]; rows: string[][] }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left tabular-nums">
         <thead className="text-ink-muted">
           <tr>
-            {head.map((h) => (
-              <th key={h} scope="col" className="whitespace-nowrap py-1 pr-4 font-medium">
+            {head.map((h, i) => (
+              <th key={i} scope="col" className="whitespace-nowrap py-1 pr-4 font-medium">
                 {h}
               </th>
             ))}
@@ -102,7 +102,7 @@ export function Table({ head, rows }: { head: string[]; rows: string[][] }) {
 }
 
 /** The chart's values as a table, collapsed by default. */
-export function ValuesTable({ head, rows }: { head: string[]; rows: string[][] }) {
+export function ValuesTable({ head, rows }: { head: ReactNode[]; rows: string[][] }) {
   return (
     <details className="mt-3 text-xs">
       <summary className="cursor-pointer text-ink-muted hover:text-ink-secondary">Show values</summary>

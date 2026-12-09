@@ -367,7 +367,7 @@ function marketBlocks(i: AnalysisReportInput): Block[] {
     rows: [
       ["Beta", `${model.beta.toFixed(2)}${model.betaCi ? ` (95% CI ${model.betaCi[0].toFixed(2)} to ${model.betaCi[1].toFixed(2)})` : ""}`],
       ["R²", `${model.r2.toFixed(2)} of ${i.stock}’s moves explained`],
-      ["Alpha", `${formatAlpha(model.alpha)} per ${settings.noun[0]}`],
+      ["Intercept (alpha)", `${formatAlpha(model.alpha)} per ${settings.noun[0]}`],
       ["n", `${model.n.toLocaleString("en-US")} ${intervalNoun(resolution)[1]}, ${sample.kind === "loaded" ? "90 days" : sample.label}`],
     ],
   });
