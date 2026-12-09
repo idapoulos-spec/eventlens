@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CPI_TICK } from "./cpi";
 import { Outcome, type OutcomeCandle } from "./engine";
 import { nonIncreasing, plainRepair } from "./isotonic";
-import { ladderAt, ladderValue } from "./ladder";
+import { currentLadder, ladderAt, ladderValue } from "./ladder";
 import { enoughPayrollsCoverage, JUMP_RULES, mapPayrolls, mapPayrollsRung, PAYROLLS_CHOICES, PAYROLLS_TICK, payrollsBuckets, payrollsCoverage, repeatEndGaps, reportedThousands, type PayrollsContract } from "./payrolls";
 import { closeBeforeRelease } from "./releases";
 
@@ -150,6 +150,49 @@ describe("ladderAt with the jobs ends", () => {
     // CPI's rule, for the sensitivity check: past the ends counts as the end.
     expect(ladderAt([rung(0, 0.9), rung(25, 0.5), rung(50, 0.1)], [T0], PAYROLLS_TICK)[0].value).toBeCloseTo(ladderValue([0, 25, 50], [0.9, 0.5, 0.1], PAYROLLS_TICK), 12);
   });
+});
+
+describe("hours with no quote at all (added on 2026-12-07, after the results)", () => {
+  const HOUR = 60 * 60 * 1000;
+  const DAY = 24 * HOUR;
+  const T0 = Date.UTC(2026, 8, 1, 14);
+  const strike = (value: number, candles: OutcomeCandle[]) =>
+    new Outcome({ ticker: `KXPAYROLLS-26SEP-T${value * 1000}`, value, openTime: T0 - 1000 * HOUR, closeTime: T0 + 1000 * HOUR, candles, covered: [{ from: -8e15, to: 8e15 }], seed: null });
+  /** Quoted in the hour: its chance comes from the book. */
+  const quoted = (value: number, p: number) => strike(value, [{ endTs: T0, bid: p - 0.01, ask: p + 0.01 }]);
+  /** Never quoted: counts as 0. */
+  const never = (value: number) => strike(value, []);
+  /** Last quoted 8 days ago at 97¢: counts as 1. */
+  const certain = (value: number) => strike(value, [{ endTs: T0 - 8 * DAY, bid: 0.96, ask: 0.98 }]);
+  const at = (outcomes: Outcome[], needsQuote: boolean) => ladderAt(outcomes, [T0], PAYROLLS_TICK, undefined, repeatEndGaps, needsQuote)[0];
+
+  it("have no value when every chance comes from the rules for strikes without a quote", () => {
+    expect(at([never(0), never(25), never(50)], true)).toMatchObject({ value: null, missing: "no_quote" });
+    expect(at([certain(0), never(25), never(50)], true)).toMatchObject({ value: null, missing: "no_quote" });
+  });
+
+  it("keep their value when any one strike is quoted", () => {
+    const m = at([quoted(0, 0.9), never(25), never(50)], true);
+    expect(m.missing).toBeNull();
+    expect(m.value).toBeCloseTo(ladderValue([0, 25, 50], [0.9, 0, 0], PAYROLLS_TICK, { below: 25, above: 25 }), 12);
+  });
+
+  it("are left alone without the rule, as for CPI", () => {
+    // Every chance 0: certain to be at or below the lowest strike, half a step below it.
+    expect(at([never(0), never(25), never(50)], false)).toMatchObject({ value: -12, missing: null });
+    expect(ladderAt([never(0), never(25), never(50)], [T0], PAYROLLS_TICK)[0]).toMatchObject({ value: 0, missing: null });
+  });
+
+  it("apply to the live books the same way", () => {
+    const outcomes = [never(0), never(25), never(50)];
+    const empty = new Map<string, { bid: number | null; ask: number | null }>(outcomes.map((o) => [o.history.ticker, { bid: null, ask: null }]));
+    expect(currentLadder(outcomes, empty, T0, PAYROLLS_TICK, repeatEndGaps, true).now).toMatchObject({ value: null, missing: "no_quote" });
+    expect(currentLadder(outcomes, empty, T0, PAYROLLS_TICK, repeatEndGaps).now).toMatchObject({ value: -12, missing: null });
+    const one = new Map(empty).set(outcomes[0].history.ticker, { bid: 0.89, ask: 0.91 });
+    expect(currentLadder(outcomes, one, T0, PAYROLLS_TICK, repeatEndGaps, true).now.missing).toBeNull();
+  });
+
+  it("are among the measured choices", () => expect(PAYROLLS_CHOICES.noQuote).toBe(true));
 });
 
 describe("the release guard on jobs events", () => {

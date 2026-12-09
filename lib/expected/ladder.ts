@@ -83,8 +83,12 @@ export const STALE_MIN = 0.95;
 /** One strike's chance at a mark. "4_one": no usable quote, last at 95¢ or more. */
 export type RungState = OutcomeState | { p: 1; rule: "4_one" };
 
-/** Why a ladder has no expected value at a mark. "too_few_strikes": its ends are measured by a gap, and one strike has none. */
-export type LadderMissing = ExpectedMissing | "out_of_order" | "too_few_strikes";
+/**
+ * Why a ladder has no expected value at a mark. "too_few_strikes": its ends are measured by a gap, and
+ * one strike has none. "no_quote": no open strike had a usable quote, for a series whose rules say
+ * that hour has no value (the jobs ladder's, added on 2026-12-07).
+ */
+export type LadderMissing = ExpectedMissing | "out_of_order" | "too_few_strikes" | "no_quote";
 
 /** How far past the lowest and highest strikes the ladder's last steps reach. */
 export interface EndStep {
@@ -110,6 +114,9 @@ export function nearCertain(outcome: Outcome, t: number, state: OutcomeState): R
   return typeof last === "number" && last >= STALE_MIN ? { p: 1, rule: "4_one" } : state;
 }
 
+/** Whether every open strike's chance comes from the rules for a strike without a usable quote (0 or 1), not from a quote. */
+export const noQuote = (states: RungState[]) => states.every((s) => s.rule === "4_zero" || s.rule === "4_one");
+
 /** Whether some strike's chance is above the next lower strike's by more than ORDER_TOLERANCE. */
 export const outOfOrder = (p: number[]) => p.some((v, i) => i > 0 && v > p[i - 1] + ORDER_TOLERANCE + 1e-9);
 
@@ -132,8 +139,11 @@ export function ladderValue(strikes: number[], p: number[], tick: number, ends?:
 /** Replaces an out-of-order hour's chances with ordered ones (isotonic.ts); without it, the hour has no E. */
 export type Repair = (p: number[], open: Outcome[], t: number) => number[];
 
-/** E from the open strikes' states (lowest strike first), or why there's none. */
-export function combineLadder(open: Outcome[], states: RungState[], tick: number, t: number, repair?: Repair, ends?: EndSteps): Omit<LadderMark, "t"> {
+/**
+ * E from the open strikes' states (lowest strike first), or why there's none. With `needsQuote`, an
+ * hour when no open strike has a usable quote has none either.
+ */
+export function combineLadder(open: Outcome[], states: RungState[], tick: number, t: number, repair?: Repair, ends?: EndSteps, needsQuote = false): Omit<LadderMark, "t"> {
   const openSet = open.map((o) => o.history.ticker);
   const step = ends?.(open.map((o) => o.history.value));
   if (step === null) return { value: null, sumP: null, openSet, p: null, missing: "too_few_strikes" };
@@ -142,6 +152,7 @@ export function combineLadder(open: Outcome[], states: RungState[], tick: number
     return { value: null, sumP: null, openSet, p: null, missing: reasons.includes("coverage") ? "coverage" : reasons[0] };
   }
   let p = states.map((s) => s.p!);
+  if (needsQuote && noQuote(states)) return { value: null, sumP: null, openSet, p, missing: "no_quote" };
   if (outOfOrder(p)) {
     if (!repair) return { value: null, sumP: null, openSet, p, missing: "out_of_order" };
     p = repair(p, open, t);
@@ -154,14 +165,14 @@ export const openRungs = (outcomes: Outcome[], t: number) =>
   outcomes.filter((o) => o.history.openTime <= t && t < o.history.closeTime).sort((a, b) => a.history.value - b.history.value);
 
 /** E at each mark, from each strike's history (its `value` is the strike): missing from the first close on, as for a Fed decision. */
-export function ladderAt(outcomes: Outcome[], marks: number[], tick: number, repair?: Repair, ends?: EndSteps): LadderMark[] {
+export function ladderAt(outcomes: Outcome[], marks: number[], tick: number, repair?: Repair, ends?: EndSteps, needsQuote = false): LadderMark[] {
   const firstClose = Math.min(...outcomes.map((o) => o.history.closeTime));
   const none = (t: number, missing: LadderMissing): LadderMark => ({ t, value: null, sumP: null, openSet: [], p: null, missing });
   return marks.map((t) => {
     if (t >= firstClose) return none(t, "after_close");
     const open = openRungs(outcomes, t);
     if (open.length === 0) return none(t, "not_open");
-    return { t, ...combineLadder(open, open.map((o) => nearCertain(o, t, o.at(t))), tick, t, repair, ends) };
+    return { t, ...combineLadder(open, open.map((o) => nearCertain(o, t, o.at(t))), tick, t, repair, ends, needsQuote) };
   });
 }
 
@@ -171,7 +182,14 @@ export function ladderAt(outcomes: Outcome[], marks: number[], tick: number, rep
 type Books = Map<string, { bid: number | null; ask: number | null }>;
 
 /** E from the live books at `t`, by the same rules as at the marks (analysis.ts's currentExpected, for a ladder). */
-export function currentLadder(outcomes: Outcome[], books: Books, t: number, tick: number, ends?: EndSteps): { now: Omit<LadderMark, "p">; states: Map<string, RungState> } {
+export function currentLadder(
+  outcomes: Outcome[],
+  books: Books,
+  t: number,
+  tick: number,
+  ends?: EndSteps,
+  needsQuote = false,
+): { now: Omit<LadderMark, "p">; states: Map<string, RungState> } {
   const states = new Map<string, RungState>();
   const none = (missing: LadderMissing) => ({ now: { t, value: null, sumP: null, openSet: [], missing }, states });
   if (t >= Math.min(...outcomes.map((o) => o.history.closeTime))) return none("after_close");
@@ -182,7 +200,7 @@ export function currentLadder(outcomes: Outcome[], books: Books, t: number, tick
     const e = estimate(book?.bid ?? null, book?.ask ?? null);
     states.set(o.history.ticker, e.p !== null ? { p: e.p, rule: e.rule } : nearCertain(o, t, o.silent(o.lastUsableAt(t))));
   }
-  const { value, sumP, openSet, missing } = combineLadder(open, open.map((o) => states.get(o.history.ticker)!), tick, t, undefined, ends);
+  const { value, sumP, openSet, missing } = combineLadder(open, open.map((o) => states.get(o.history.ticker)!), tick, t, undefined, ends, needsQuote);
   return { now: { t, value, sumP, openSet, missing }, states };
 }
 

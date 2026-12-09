@@ -18,6 +18,7 @@ export const MISSING_TEXT: Record<NonNullable<ExpectedNow["missing"]>, string> =
   coverage: "the collected history has a gap there",
   out_of_order: "a higher strike’s chance was more than 5¢ above the one below it",
   too_few_strikes: "only one strike was open, so there was no gap to measure the ends by",
+  no_quote: "no strike had a usable quote, so every chance came from the rules for strikes without one",
   stale_quote: "an outcome had no usable quote for 7 days and was last above 5¢",
   history_incomplete: "an outcome had no usable quote in the loaded history, and what came before it wasn’t loaded",
   unmapped: "not every outcome could be given a value",

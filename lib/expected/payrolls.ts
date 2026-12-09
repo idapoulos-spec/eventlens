@@ -53,11 +53,15 @@ export const JUMP_RULES = {
 /**
  * Section 7's results, measured on 2026-12-07 from Kalshi data only: both repairs missed their bars, so
  * out-of-order hours are dropped; jumps are 2 thousand jobs hourly (4.7% of hourly changes) and 20
- * thousand daily (36 of 40 events keep 10 quiet days).
+ * thousand daily (36 of 40 events keep 10 quiet days). `noQuote`: an hour when no open strike has a
+ * usable quote has no expected value, a rule added on 2026-12-07 after those results, from Kalshi
+ * data only, before any stock data was loaded (section 3). It leaves 37 events studied and changes
+ * neither choice.
  */
 export const PAYROLLS_CHOICES = {
   outOfOrder: "drop",
   jumps: { hourly: 2, daily: 20 },
+  noQuote: true,
 } as const;
 
 // ---- Reading the strikes ----

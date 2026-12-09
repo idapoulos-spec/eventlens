@@ -288,6 +288,13 @@ async function main() {
     const cover = Object.fromEntries(METHOD_NAMES.map((name) => [name, payrollsCoverage(by[name], opened, end)])) as Record<Method, Coverage>;
     const reported = reportedThousands((markets[0].raw as PayrollsContract).expiration_value);
     const silent = silentHours(outcomes, marks);
+    // Added with the app's rule (2026-12-09): the app's no-quote rule must give exactly the values of the muted marks below.
+    for (const name of METHOD_NAMES) {
+      const app = ladderAt(outcomes, marks, PAYROLLS_TICK, METHODS[name], repeatEndGaps, true);
+      const mutedValues = muted(by[name], silent);
+      const differ = app.findIndex((m, i) => m.value !== mutedValues[i].value);
+      if (differ >= 0) throw new Error(`${ticker} (${name}): the app's no-quote rule differs from the script's at ${new Date(app[differ].t).toISOString()}`);
+    }
     studied.push({ ticker, strikes: markets.length, opened, end, marks, by, clamp, bad, cover, reported, silent, neverQuoted: neverQuotedHours(outcomes, by.drop) });
     console.error(`${ticker}: ${api.requests} requests so far`);
   }

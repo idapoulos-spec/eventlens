@@ -1,6 +1,6 @@
 # Rules for the monthly jobs events (KXPAYROLLS)
 
-**Status.** Sections 1 to 6 were written on 2026-12-07 (ab00a93), before any stock price was loaded for payrolls. `scripts/measure-payrolls.ts` had run only its worked example (section 1). The rules haven't changed since. Section 7 has the results, measured the same day, and the one thing added after them is marked with its date.
+**Status.** Sections 1 to 6 were written on 2026-12-07 (ab00a93), before any stock price was loaded for payrolls. `scripts/measure-payrolls.ts` had run only its worked example (section 1). Section 7 has the results, measured the same day. One rule was added after them, on 2026-12-07, from Kalshi data only and before any stock data was loaded: hours with no quote at all have no expected value (section 3). It's marked with its date wherever it appears. Nothing else has changed.
 
 **What had been seen.** Only Kalshi data:
 - **Every event's market details:** strikes, labels, titles and rules text, and open, close and settlement times.
@@ -116,7 +116,8 @@ The chance of being above a higher strike can't be higher. As for CPI, an hour i
   - Kalshi stopped September's and October's markets on their usual release mornings, Oct 3 and Nov 7, 2025. No report came out either day.
   - BLS published September's number on Nov 20, and October's together with November's on Dec 16, 2025.
   - November's market traded through the shutdown's gap in data and settled on that combined report.
-- **Coverage.** At least **50%** of the event's trading hours must have an expected value, under the choice in section 2.
+- **Hours with no quote at all.** *Added on 2026-12-07, after the first results, from Kalshi data only, before any stock data was loaded.* An hour when no open strike has a usable quote has no expected value. In such an hour, every chance comes from the quote rules for silent strikes (0 if last at 5¢ or less or never quoted, 1 if last at 95¢ or more), so E says nothing about the market. Section 7 shows how this was found and what it changes. CPI's rules don't include it.
+- **Coverage.** At least **50%** of the event's trading hours must have an expected value, under the choice in section 2 and the rule above.
   - Trading hours are the tops of the hour from 10 AM to 4 PM New York time on weekdays, over the 90 days before the event ends, or since it opened if that's later.
   - An event that's still open is measured up to now, so it can move in or out of the study while it trades. That's the rule CPI added on 2026-12-04, written in here from the start.
 - **KXPAYROLLS-26JAN stays in.** BLS moved its release from Feb 6 to Feb 11, 2026 because of a partial shutdown. Kalshi kept it trading until that morning, and section 4's guard ends its expected value at the release.
@@ -180,7 +181,10 @@ Measured on 2026-12-07 with `scripts/measure-payrolls.ts`, from Kalshi data only
 **The choices:**
 - **Out-of-order hours are dropped.** Both repairs missed bars 2 and 3.
 - **Jumps are 2 thousand jobs hourly and 20 thousand daily.**
-- **40 of the 42 finished events are studied.** PROLLS-23OCT and PROLLS-23NOV have too little coverage. The 3 shutdown months were left out before any history was read.
+- **37 of the 42 finished events are studied,** under the rule for hours with no quote at all (section 3, added on 2026-12-07 after these results). PROLLS-23OCT and PROLLS-23NOV have too little coverage as the rules were first written. The added rule also takes PROLLS-23JUN, -23JUL and -23AUG below 50% (46%, 29% and 43%). The 3 shutdown months were left out before any history was read.
+- **The added rule changes neither choice above.** See "Found after the results" below.
+
+The tables that follow are the results as the rules were first written, with 40 events studied, kept as the record. The last subsection gives the same measurements with the added rule.
 
 ### Drop or repair
 
@@ -358,7 +362,7 @@ KXUSNFP covers 3 months, using the same rules under drop.
 
 ### Found after the results: hours with no quote at all
 
-**Added on 2026-12-07, after the first run. Not part of the rules, and not adopted.** It's for you to decide.
+**Found on 2026-12-07, after the first run, and adopted the same day** as the rule in section 3, from Kalshi data only, before any stock data was loaded.
 
 **What happens.** The quote rules count a strike with no usable quote in 7 days as 0 if it was last at 5¢ or less, or was never quoted, and as 1 if it was last at 95¢ or more. When **no** open strike has a usable quote, every chance comes from those rules, and E says nothing about the market. For example:
 - PROLLS-23JUL's strikes opened on Jun 7, 2023, but had no quote until Jul 8.
@@ -400,7 +404,7 @@ KXUSNFP covers 3 months, using the same rules under drop.
 
 "Some strike never quoted" counts hours with a value where at least one strike counted as 0 only because it had never been quoted. It's nearly always the same hours.
 
-**If those hours had no value.** The script's second analysis:
+**With those hours left without a value (the rule as adopted).** The script's second analysis:
 - **The choices don't change.** Out-of-order hours are still dropped: hourly ratios are 4.21× and 3.64×, and daily ratios 11.42× and 9.04×. The sizes stay 2 and 20 thousand: 4.8% of hourly changes, and 34 of 37 events with 10 quiet days.
 - **37 events would be studied instead of 40.** PROLLS-23JUN, -23JUL and -23AUG would fall short of 50% coverage, at 46%, 29% and 43%.
 - **No event's median difference between the end rules would reach 20 thousand.**
