@@ -24,7 +24,7 @@ import type { SignalCheck } from "@/lib/analytics/signal";
 import { DISCLAIMER } from "../Disclaimer";
 import { formatAlpha, intervalNoun, modelSample, NEAR_DUPLICATE_R2, NEWEY_WEST_NOTE, verdictText, type ModelSample } from "../research/MarketAdjustmentCard";
 import { fmtR, lowerFirst, plural } from "../research/parts";
-import { tooFewQuiet } from "../research/quiet";
+import { tooFewJumps, tooFewQuiet } from "../research/quiet";
 import {
   adjustmentNote,
   betaFrom,
@@ -510,6 +510,8 @@ function eventBlocks(i: AnalysisReportInput, adjustment: Adjustment | null): Blo
     if (quiet) return [intro, p(`${quiet.title}. ${quiet.message}`)];
     return [intro, p(`Not enough data for a market-adjusted event study: fewer than 10 ${resolution} intervals in the market model’s sample fall outside the jump windows, so beta can’t be estimated without the jumps shaping it.`)];
   }
+  const none = tooFewJumps({ variable, study, threshold, resolution });
+  if (none) return [intro, p(`${none.title}. ${none.message}`)];
   const last = study.offsets.length - 1;
   const end = formatLag(study.offsets[last], settings.unit);
   const at = (mean: number[] | null) => formatSigned(mean?.[last] ?? null, 2, "%");

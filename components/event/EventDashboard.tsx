@@ -21,7 +21,7 @@ import { EventPanel, EventTitle } from "./EventPanel";
 import { ExpectedHistoryChart } from "./ExpectedHistoryChart";
 import { OutcomeWeightsChart } from "./OutcomeWeightsChart";
 import { ReportedChances } from "./ReportedChances";
-import { definitionText, MISSING_TEXT, unmappedText } from "./text";
+import { chancesSubtitle, definitionText, isJobs, MISSING_TEXT, unmappedText } from "./text";
 
 type EventResult = Promise<Result<EventAnalysis>>;
 type StockResult = Promise<Result<StockAnalysis>>;
@@ -171,15 +171,20 @@ async function Comparison({ eventData, stockData, stock }: { eventData: EventRes
       points={aligned}
       stockSymbol={s.data.quote.symbol}
       currency={s.data.quote.currency}
-      kalshi={{
-        label: upperFirst(event.label),
-        changeLabel: "ΔE since start",
-        changeUnit: event.unit,
-        levelSuffix: event.ladder ? "%" : ` ${event.unit}`,
-        levelUnit: event.ladder ? "%" : event.unit,
-        signed: true,
-        ...(event.ladder && { levelScale: 0.01, levelDigits: 2 }),
-      }}
+      kalshi={
+        isJobs(event)
+          ? // Thousands of jobs: "+81.4k" fits the chart's axis, and the legend names the unit.
+            { label: upperFirst(event.label), changeLabel: "ΔE since start", changeUnit: event.unit, levelSuffix: "k", levelUnit: event.unit, signed: true, levelDigits: 1 }
+          : {
+              label: upperFirst(event.label),
+              changeLabel: "ΔE since start",
+              changeUnit: event.unit,
+              levelSuffix: event.ladder ? "%" : ` ${event.unit}`,
+              levelUnit: event.ladder ? "%" : event.unit,
+              signed: true,
+              ...(event.ladder && { levelScale: 0.01, levelDigits: 2 }),
+            }
+      }
       note="E is hourly; each value holds until the next hour, and it's left blank where it's missing rather than carried over. The stock line is flat outside trading hours."
     />,
   );
@@ -197,8 +202,8 @@ async function History({ data }: { data: EventResult }) {
   if (why) return card(<Notice tone="info" title="No expected value" message={why} />);
   const label = upperFirst(e.data.label);
   return card(
-    <ExpectedHistoryChart points={e.data.chart} to={e.data.to} unit={e.data.unit} label={label} percent={e.data.ladder !== null} />,
-    `${label} (${e.data.ladder ? "%" : e.data.unit}), hourly${e.data.window.end === null ? "" : `, to the first close (${formatDateTime(e.data.window.end, { withYear: true })})`}`,
+    <ExpectedHistoryChart points={e.data.chart} to={e.data.to} unit={e.data.unit} label={label} percent={e.data.ladder !== null && !isJobs(e.data)} jobs={isJobs(e.data)} />,
+    `${label} (${e.data.ladder && !isJobs(e.data) ? "%" : e.data.unit}), hourly${e.data.window.end === null ? "" : `, to the first close (${formatDateTime(e.data.window.end, { withYear: true })})`}`,
   );
 }
 
@@ -206,7 +211,7 @@ async function Weights({ data }: { data: EventResult }) {
   const e = await data;
   const ladder = e.ok && e.data.ladder !== null;
   const card = (content: ReactNode) => (
-    <Card title="Outcome probabilities" subtitle={ladder ? "The chance of each reported monthly CPI change" : "Each outcome’s share of Σp: the weights behind E"}>
+    <Card title="Outcome probabilities" subtitle={ladder ? chancesSubtitle(e.data) : "Each outcome’s share of Σp: the weights behind E"}>
       {content}
     </Card>
   );

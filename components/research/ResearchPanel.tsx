@@ -59,7 +59,7 @@ import { Term } from "../plain/Term";
 import { bottomLine } from "../plain/summary";
 import { partId, useDelayed, usePanelJobs } from "./panelJobs";
 import { Caption, Flag, fmtR, lowerFirst, plural, Segmented, Table, ValuesTable } from "./parts";
-import { tooFewQuiet } from "./quiet";
+import { tooFewJumps, tooFewQuiet } from "./quiet";
 import {
   eventFamilyText,
   formatCi,
@@ -1427,6 +1427,9 @@ function EventStudyCard({
       />,
     );
   }
+  // A jobs event's daily jumps are rare: say so rather than draw an empty chart.
+  const none = tooFewJumps({ variable, study, threshold, resolution });
+  if (none) return card(<Notice tone="info" {...none} />);
   const last = study.offsets.length - 1;
   const end = formatLag(study.offsets[last], settings.unit);
   const at = (mean: number[] | null) => formatSigned(mean?.[last] ?? null, 2, "%");
