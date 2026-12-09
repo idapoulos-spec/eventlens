@@ -67,13 +67,13 @@ export function listedExclusion(event: string, strikes: number): string | null {
   return null;
 }
 
-/** Why an event with this coverage is left out, or null. */
-export const coverageExclusion = (c: Coverage) =>
-  enoughCoverage(c)
+/** Why an event with this coverage is left out, or null: at least `min` of its trading hours need a value (CPI's half unless a series says otherwise). */
+export const coverageExclusion = (c: Coverage, min: number = CPI_RULES.minCoverage) =>
+  enoughCoverage(c, min)
     ? null
     : c.hours === 0
       ? "It has no trading hours yet."
-      : `Only ${Math.floor((100 * c.valid) / c.hours)}% of its trading hours have an expected value. At least ${CPI_RULES.minCoverage * 100}% is needed for a fair comparison.`;
+      : `Only ${Math.floor((100 * c.valid) / c.hours)}% of its trading hours have an expected value. At least ${min * 100}% is needed for a fair comparison.`;
 
 /** The number an event settled on, from each strike's result: "0.3%"; null until every strike has settled. */
 export function reportedNumber(strikes: { value: number; result: string | null }[]): string | null {

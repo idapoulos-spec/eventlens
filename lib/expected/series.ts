@@ -2,6 +2,9 @@
 // outcome's probability. Each series has an outcome mapper (mapping.ts) and its units. Pure, so
 // the page, the form, and search share it, on the server and in the browser.
 
+/** The ladders EventLens values (ladder.ts), each with its own rules (ladders.ts). */
+export type LadderKind = "cpi" | "payrolls";
+
 export interface ExpectedSeries {
   /** The series ticker as Kalshi names it today. */
   series: string;
@@ -12,10 +15,11 @@ export interface ExpectedSeries {
   /** What the expected value is, in a sentence: "the expected rate change". */
   label: string;
   /**
-   * The markets are a ladder ("above 0.2%") rather than exclusive outcomes, so ladder.ts values them.
-   * Its numbers are kept in `unit` (hundredths of a point) and shown as a percentage.
+   * The markets are a ladder ("above 0.2%", "above 50,000") rather than exclusive outcomes, so
+   * ladder.ts values them, by this ladder's rules. CPI's numbers are kept in `unit` (hundredths of a
+   * point) and shown as a percentage; the jobs ladder's are in thousands of jobs.
    */
-  ladder?: true;
+  ladder?: LadderKind;
 }
 
 /**
@@ -36,10 +40,23 @@ export const CPI_MONTHLY: ExpectedSeries = {
   events: /^(KX)?CPI-\d{2}[A-Z]{3}$/,
   unit: "bp",
   label: "the expected monthly CPI change",
-  ladder: true,
+  ladder: "cpi",
 };
 
-const SERIES: ExpectedSeries[] = [FED_DECISION, CPI_MONTHLY];
+/**
+ * The monthly jobs report: one event per month's report, e.g. KXPAYROLLS-26DEC, or a legacy
+ * PAYROLLS-24MAR or PROLLS-23JUN (and PROLLS-23DECB). Kalshi lists them all under KXPAYROLLS.
+ * Markets add a strike (…-T50000). KXPROLLS, another series of exclusive ranges, doesn't match.
+ */
+export const PAYROLLS_MONTHLY: ExpectedSeries = {
+  series: "KXPAYROLLS",
+  events: /^(?:(?:KX)?PAYROLLS-\d{2}[A-Z]{3}|PROLLS-\d{2}[A-Z]{3}B?)$/,
+  unit: "thousand jobs",
+  label: "the expected monthly jobs number",
+  ladder: "payrolls",
+};
+
+const SERIES: ExpectedSeries[] = [FED_DECISION, CPI_MONTHLY, PAYROLLS_MONTHLY];
 
 /**
  * A Fed decision event or one of its markets, legacy tickers included. The experimental signal has

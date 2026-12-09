@@ -207,12 +207,19 @@ export function currentLadder(
 /**
  * The chance of each reported number, lowest first: the drop in the chances from one strike to the
  * next. A number at or below the lowest strike, or above the highest, is one entry at that end.
- * Neighbors out of order by a few cents are averaged first, so no chance is negative.
+ * Neighbors out of order by a few cents are averaged first, so no chance is negative. With strikes a
+ * tick apart (CPI), each entry between them is one number; a series with wider gaps names each range
+ * with `between` (the strike below it, and the strike that tops it).
  */
-export function reportedChances(strikes: number[], p: number[], text: (strike: number) => string): { label: string; p: number }[] {
+export function reportedChances(
+  strikes: number[],
+  p: number[],
+  text: (strike: number) => string,
+  between: (below: number, upTo: number) => string = (_, upTo) => text(upTo),
+): { label: string; p: number }[] {
   const above = nonIncreasing(p);
   return [1, ...above].map((chance, i) => ({
-    label: i === 0 ? `${text(strikes[0])} or less` : i === strikes.length ? `Above ${text(strikes[i - 1])}` : text(strikes[i]),
+    label: i === 0 ? `${text(strikes[0])} or less` : i === strikes.length ? `Above ${text(strikes[i - 1])}` : between(strikes[i - 1], strikes[i]),
     p: chance - (above[i] ?? 0),
   }));
 }

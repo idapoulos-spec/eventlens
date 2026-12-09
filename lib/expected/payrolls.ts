@@ -3,8 +3,8 @@
 // are studied. The rules are in docs/prereg/kxpayrolls-rules.md, fixed before any stock data was
 // loaded for payrolls. Values are in thousands of jobs, the unit BLS reports in. Pure.
 
-import { coverageOf, enoughCoverage, type Coverage } from "./cpi";
-import { mapLadder, type EndStep, type EndSteps, type LadderContract, type mapRung } from "./ladder";
+import { coverageExclusion, coverageOf, enoughCoverage, type Coverage } from "./cpi";
+import { mapLadder, reportedChances, type EndStep, type EndSteps, type LadderContract, type mapRung } from "./ladder";
 import type { EventMapping, UnmappedReason } from "./mapping";
 
 export const PAYROLLS_RULES = {
@@ -182,4 +182,54 @@ export function reportedThousands(text: string | null | undefined): number | nul
   if (!/^-?(?:\d{1,3}(?:,\d{3})+|\d+)$/.test(trimmed)) return null;
   const n = jobs(trimmed);
   return n % 1000 === 0 ? n / 1000 : null;
+}
+
+// ---- In the app: values in thousands of jobs ----
+
+const MINUS = "\u2212";
+
+/** A strike or range end in thousands, as the chances chart labels it: "−25k", "0", "125k". */
+export const jobsText = (k: number) => (k === 0 ? "0" : `${k < 0 ? MINUS : ""}${Math.abs(k)}k`);
+
+/** A number of jobs from thousands, as BLS reports it: "57,000", "−92,000". */
+export const jobsCount = (k: number) => `${k < 0 ? MINUS : ""}${Math.abs(k * 1000).toLocaleString("en-US")}`;
+
+/** The chance of each range of reported numbers at a mark, lowest first: "−25k or less", "1k to 10k", …, "Above 125k". */
+export const payrollsChances = (strikes: number[], p: number[]) =>
+  reportedChances(strikes, p, jobsText, (below, upTo) => (upTo - below === PAYROLLS_TICK ? jobsText(upTo) : `${jobsText(below + PAYROLLS_TICK)} to ${jobsText(upTo)}`));
+
+/** Why each shutdown month is left out, in plain words. */
+const SHUTDOWN_TEXT: Record<string, string> = {
+  "KXPAYROLLS-25SEP": "The 2025 government shutdown delayed this month’s report. Kalshi stopped trading it on Oct 3, 2025, its usual release morning, but BLS published September’s number only on Nov 20.",
+  "KXPAYROLLS-25OCT": "The 2025 government shutdown delayed this month’s report. Kalshi stopped trading it on Nov 7, 2025, its usual release morning, but BLS published October’s number only on Dec 16, together with November’s.",
+  "KXPAYROLLS-25NOV": "The 2025 government shutdown disrupted this month’s report. Its market traded through the gap in data and settled on the Dec 16, 2025 report, which gave October’s and November’s numbers together.",
+};
+
+/** Why a jobs event is left out before any of its history is read, or null (section 3). */
+export function payrollsListedExclusion(event: string, strikes: number): string | null {
+  if (strikes < PAYROLLS_RULES.minStrikes) {
+    return `It has only ${strikes} ${strikes === 1 ? "strike" : "strikes"} (the levels Kalshi takes bets on), and an expected value needs at least ${PAYROLLS_RULES.minStrikes}.`;
+  }
+  return SHUTDOWN_TEXT[event] ?? (PAYROLLS_SHUTDOWN.has(event) ? "The 2025 government shutdown disrupted this month’s report." : null);
+}
+
+/** Why a jobs event with these marks is left out for too little coverage, or null (section 3). */
+export const payrollsCoverageExclusion = (marks: { t: number; value: number | null }[], opened: number, end: number) =>
+  coverageExclusion(payrollsCoverage(marks, opened, end), PAYROLLS_RULES.minCoverage);
+
+/**
+ * The number a settled jobs event reported, in jobs: Kalshi's expiration value ("57,000"), or from
+ * the strikes' results when that's missing ("51,000 to 60,000"); null until every strike has settled.
+ */
+export function payrollsReported(strikes: { value: number; result: string | null; expiration?: string | null }[]): string | null {
+  const sorted = [...strikes].sort((a, b) => a.value - b.value);
+  if (sorted.length === 0 || sorted.some((s) => s.result !== "yes" && s.result !== "no")) return null;
+  const exact = sorted.map((s) => reportedThousands(s.expiration)).find((k) => k !== null);
+  if (exact !== undefined) return jobsCount(exact);
+  const yes = sorted.filter((s) => s.result === "yes");
+  if (yes.length === 0) return `${jobsCount(sorted[0].value)} or less`;
+  const top = yes[yes.length - 1].value;
+  const next = sorted.find((s) => s.value > top);
+  if (!next) return `above ${jobsCount(top)}`;
+  return next.value - top === PAYROLLS_TICK ? jobsCount(next.value) : `${jobsCount(top + PAYROLLS_TICK)} to ${jobsCount(next.value)}`;
 }

@@ -5,6 +5,8 @@ import { nonIncreasing, plainRepair } from "./isotonic";
 import { currentLadder, ladderAt, ladderValue } from "./ladder";
 import { enoughPayrollsCoverage, JUMP_RULES, mapPayrolls, mapPayrollsRung, PAYROLLS_CHOICES, PAYROLLS_TICK, payrollsBuckets, payrollsCoverage, repeatEndGaps, reportedThousands, type PayrollsContract } from "./payrolls";
 import { closeBeforeRelease } from "./releases";
+import { isFedDecision, PAYROLLS_MONTHLY, supportedEvent } from "./series";
+import { eventVariable, openingResolution, settingsOf } from "./variable";
 
 /** A market as Kalshi words it today (KXPAYROLLS-26NOV-T200000). */
 const today = (strike: number, over: Partial<PayrollsContract> = {}): PayrollsContract => ({
@@ -203,6 +205,35 @@ describe("the release guard on jobs events", () => {
     for (const close of ["2026-12-04T13:29:00Z", "2026-10-02T12:29:00Z", "2024-02-02T13:25:00Z", "2023-04-07T12:25:00Z", "2025-10-03T12:29:00Z"]) {
       expect(closeBeforeRelease("KXPAYROLLS-X", Date.parse(close))).toBe(Date.parse(close));
     }
+  });
+});
+
+describe("the 2027 release dates", () => {
+  it("end each event at 8:30 AM New York time on BLS's date, whatever Kalshi's close", () => {
+    // BLS: July 2027's report on Aug 6, August's on Sep 3 (EDT), December 2026's on Jan 8 (EST).
+    expect(closeBeforeRelease("KXPAYROLLS-27JUL", Date.parse("2027-08-06T15:00:00Z"))).toBe(Date.parse("2027-08-06T12:30:00Z"));
+    expect(closeBeforeRelease("KXPAYROLLS-27AUG", Date.parse("2027-09-10T12:29:00Z"))).toBe(Date.parse("2027-09-03T12:30:00Z"));
+    expect(closeBeforeRelease("KXPAYROLLS-26DEC", Date.parse("2027-01-08T13:29:00Z"))).toBe(Date.parse("2027-01-08T13:29:00Z"));
+    expect(closeBeforeRelease("KXPAYROLLS-27NOV", Date.parse("2027-12-03T18:00:00Z"))).toBe(Date.parse("2027-12-03T13:30:00Z"));
+  });
+});
+
+describe("the jobs series", () => {
+  it("names every event Kalshi lists under KXPAYROLLS, and nothing else", () => {
+    for (const t of ["KXPAYROLLS-26DEC", "PAYROLLS-24MAR", "PROLLS-23JUN", "PROLLS-23DECB"]) expect(supportedEvent(t), t).toBe(PAYROLLS_MONTHLY);
+    for (const t of ["KXPAYROLLS-26DEC-T50000", "KXPROLLS-23JAN", "KXUSNFP-26MAY08", "PAYROLLS-24MARB", "KXPAYROLLS", "XPAYROLLS-26DEC"]) expect(supportedEvent(t), t).toBeNull();
+    expect(isFedDecision("KXPAYROLLS-26DEC")).toBe(false);
+  });
+
+  it("opens Research on daily results, at the measured jump sizes", () => {
+    const v = eventVariable({ unit: "thousand jobs", label: "the expected monthly jobs number", ladder: { kind: "payrolls", excluded: null, chances: null } });
+    expect(openingResolution(v)).toBe("daily");
+    expect(v.defaultThreshold).toEqual({ hourly: 2, daily: 20 });
+    expect(v.thresholds).toEqual(expect.arrayContaining([...new Set([...JUMP_RULES.hourly, ...JUMP_RULES.daily])]));
+    expect(v.csv).toEqual({ value: "kalshi_expected_k_jobs", change: "expected_change_k_jobs" });
+    expect(v.text.perUnit).toBe("each 1,000-job rise in the expected monthly jobs number");
+    expect(settingsOf(v)).toMatchObject({ size: { scale: 10 }, jump: { divisor: 1, unit: "thousand jobs" } });
+    expect(settingsOf(v)!.rareJumps!.daily).toContain("the median event has just one");
   });
 });
 

@@ -1,7 +1,7 @@
 import "server-only";
 
 import { MAX_SCAN_CANDIDATES } from "@/lib/analytics/scan";
-import { listedExclusion } from "@/lib/expected/cpi";
+import { LADDERS } from "@/lib/expected/ladders";
 import { findEvent } from "@/lib/expected/load";
 import { beforeRelease } from "@/lib/expected/releases";
 import { supportedEvent } from "@/lib/expected/series";
@@ -15,7 +15,7 @@ import { fail, ok, type Result } from "@/lib/result";
 import { readStoredMarkets, readStoredTickers } from "./store";
 import type { ScanCandidate } from "./types";
 
-// A scan's candidates: one per event. A Fed decision or CPI event is tested on its expected value; an
+// A scan's candidates: one per event. A Fed decision, CPI, or jobs event is tested on its expected value; an
 // event with one market on that market; any other event with several outcomes on one of them,
 // picked here from the listing, before any stock data is loaded: while the event is still open,
 // the open outcome with the highest lifetime volume; once every outcome has closed, the outcome
@@ -77,7 +77,7 @@ export function eventCandidate(event: { ticker: string; series: string | null; t
   const markets = supported?.ladder ? beforeRelease(event.markets) : event.markets;
   if (markets.length === 0) return fail("no_markets", "Kalshi lists no markets for this event, so there's nothing to test.");
   if (supported) {
-    const leftOut = supported.ladder ? listedExclusion(ticker, markets.length) : null;
+    const leftOut = supported.ladder ? LADDERS[supported.ladder].listedExclusion(ticker, markets.length) : null;
     if (leftOut) return fail("left_out", leftOut);
     const closes = markets.map((m) => time(m.close_time)).filter((t): t is number => t !== null);
     const opens = markets.map((m) => time(m.open_time)).filter((t): t is number => t !== null);
@@ -190,7 +190,7 @@ async function liveEvent(ticker: string): Promise<Result<RawEvent>> {
   }
 }
 
-/** One ticker: a Fed decision or CPI event, a market, or any other event (one of its markets). */
+/** One ticker: a Fed decision, CPI, or jobs event, a market, or any other event (one of its markets). */
 async function tickerCandidate(ticker: string, stored: boolean, now: number, store: boolean): Promise<Result<ScanCandidate>> {
   if (supportedEvent(ticker)) {
     const found = await findEvent(ticker);
