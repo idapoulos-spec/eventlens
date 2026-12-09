@@ -1,8 +1,10 @@
 // The experimental signal in words, for the bottom-line card and its report: "Leans Buy vs. SPY",
-// "Leans Sell vs. SPY", or "Hold: no signal", with its evidence level, a reason, four chips, how it's
+// "Leans Sell vs. SPY", or "No signal", with its evidence level, a reason, four chips, how it's
 // decided, the full rules, and the disclaimer. The rules themselves are lib/analytics/signal.ts; this
 // only words what that decides, from the page's own results. Pure, so the card and the report say the
-// same thing. language.test.ts allows "Buy", "Sell", and "Hold" here only inside the exact labels.
+// same thing. language.test.ts allows "Buy" and "Sell" here only inside the exact labels, and "Hold"
+// nowhere: the label for no lean read "Hold: no signal" until v0.20.1 (2026-12-09), which read like a
+// stock rating.
 
 import { calibrationFor, EVIDENCE, type EvidenceRating } from "@/lib/analytics/evidence";
 import { FRAGILE } from "@/lib/analytics/fragility";
@@ -24,7 +26,7 @@ export interface BottomLineSignal {
   label: SignalDecision["label"];
   /** The README's rule that decided it (S1–S10). */
   rule: SignalRule;
-  /** The label as written: "Leans Buy vs. SPY", "Leans Sell vs. SPY", "Hold: no signal", or "Checking…". */
+  /** The label as written: "Leans Buy vs. SPY", "Leans Sell vs. SPY", "No signal", or "Checking…". */
   text: string;
   level: SignalLevel;
   /** The level as written beside the label: "Moderate evidence", "No clear lead", …; empty while checking. */
@@ -62,7 +64,8 @@ export const MUTED_SIGNAL: MutedSignal = {
 /** The one sentence a scan says about the signal: it has none. */
 export const SCAN_NO_SIGNAL = "A scan has no experimental signal: it runs so many tests at once that a lead could just be luck.";
 
-export const HOLD = "Hold: no signal";
+/** The label when the rules don't lean (their "hold" decision). Until v0.20.1, "Hold: no signal". */
+export const HOLD = "No signal";
 export const leanLabel = (direction: "buy" | "sell", benchmark: string) => `Leans ${direction === "buy" ? "Buy" : "Sell"} vs. ${benchmark}`;
 
 export const DECIDED = "Kalshi must move first in a stable, corrected test rated Moderate or better, and have just moved by the jump size.";

@@ -8,10 +8,12 @@ import { RATING_METHOD, SCAN_NOT_ADVICE } from "./summary";
 import { bannedIn, cardText, gradeLevel, longest, ODDS, sentences, signalBannedIn, signalText, summaryText } from "./test-helpers";
 
 // The bottom-line summary never uses trading language outside its experimental signal, and the signal
-// names buying, selling, or holding only in its exact labels ("Leans Buy vs. SPY", "Leans Sell vs.
-// SPY", "Hold: no signal"); promises and advice ("profit", "guaranteed", "recommend", "should") are
-// banned everywhere. Changed on purpose on 2026-11-16 (feat/signal), at the user's request: the old
-// "not a recommendation to buy or sell" sentence is gone, replaced by the signal's disclaimer. It stays
+// names buying or selling only in its exact labels ("Leans Buy vs. SPY", "Leans Sell vs. SPY"), and
+// holding nowhere: since v0.20.1 (2026-12-09) the label for no lean is "No signal", where it was
+// "Hold: no signal", which read like a stock rating. Promises and advice ("profit", "guaranteed",
+// "recommend", "should") are banned everywhere. Changed on purpose on 2026-11-16 (feat/signal), at the
+// user's request: the old "not a recommendation to buy or sell" sentence is gone, replaced by the
+// signal's disclaimer. It stays
 // short and simple: no sentence over 25 words, and a Flesch–Kincaid grade of at most 9 (numbers,
 // tickers, and quoted Kalshi labels count as one plain word each). Every wording path is checked
 // (scenarios.ts): each rating rule and each signal rule for a market and an event at six settings, a
@@ -44,7 +46,7 @@ describe("the bottom-line summary's language", () => {
     expect(bannedIn(RATING_METHOD.join(" "))).toEqual([]);
   });
 
-  it("names the benchmark in a lean's label, and holds or checks otherwise", () => {
+  it("names the benchmark in a lean's label, and says “No signal” or “Checking…” otherwise", () => {
     for (const s of analyses) {
       const { label, text } = s.summary.signal!;
       const expected = label === "buy" || label === "sell" ? leanLabel(label, s.input!.benchmark) : label === "hold" ? HOLD : "Checking…";
@@ -129,8 +131,10 @@ describe("the language checks themselves", () => {
     expect(bannedIn(SCAN_NO_SIGNAL.replace("A scan", "The page"))).toEqual(["signal"]);
   });
 
-  it("allow “Buy”, “Sell”, and “Hold” in the signal only inside its exact labels, with its own benchmark", () => {
-    expect(signalBannedIn("Leans Buy vs. SPY · Moderate evidence. Leans Sell vs. SPY. Hold: no signal. An experimental signal.", "SPY")).toEqual([]);
+  it("allow “Buy” and “Sell” in the signal only inside its exact labels, with its own benchmark, and “Hold” nowhere", () => {
+    expect(signalBannedIn("Leans Buy vs. SPY · Moderate evidence. Leans Sell vs. SPY. No signal. An experimental signal.", "SPY")).toEqual([]);
+    // The old label for no lean is caught now.
+    expect(signalBannedIn("Hold: no signal · No clear lead.", "SPY")).toEqual(["Hold"]);
     expect(signalBannedIn("Leans Buy vs. QQQ", "SPY")).toEqual(["Buy"]);
     expect(signalBannedIn("Buy now. Strong sell. Hold it. It should rise, guaranteed profit.", "SPY")).toEqual(["Buy", "sell", "Hold", "should", "guaranteed", "profit"]);
   });

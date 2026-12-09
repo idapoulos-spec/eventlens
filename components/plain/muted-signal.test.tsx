@@ -51,7 +51,7 @@ describe("the muted signal", () => {
       const html = renderToStaticMarkup(<BottomLineCard summary={bottomLine({ ...input, signalTested: false })} />);
       const panel = new RegExp(`<div role="group" aria-label="${SIGNAL_TITLE}"[\\s\\S]*?</div>`).exec(html)![0];
       expect(plainText(panel).replace(/\s+/g, " ").trim(), name).toBe(`${TEXT}${NOT_ADVICE}`);
-      expect(plainText(html), name).not.toMatch(/Leans (Buy|Sell)|Hold: no signal|Track record/);
+      expect(plainText(html), name).not.toMatch(/Leans (Buy|Sell)|No signal|Hold: no signal|Track record/);
     }
   });
 
