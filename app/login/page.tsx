@@ -25,7 +25,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           <LogoMark decorative />
           EventLens
         </h1>
-        <p className="mt-1 text-sm text-ink-secondary">EventLens is private. Enter the access password to continue.</p>
+        <p className="mt-1 text-sm text-ink-secondary">
+          EventLens compares Kalshi prediction-market chances with stock-market data, to see whether they move together.
+        </p>
+        <p className="mt-2 text-sm text-ink-secondary">It’s private: enter the access password to continue.</p>
         {config.mode === "misconfigured" ? (
           <div className="mt-5">
             <Notice
