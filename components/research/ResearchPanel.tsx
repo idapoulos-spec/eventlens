@@ -45,6 +45,7 @@ import type { BenchmarkSeries } from "@/lib/market-data/types";
 import { fail, type Result } from "@/lib/result";
 import { analysisFromSearch, analysisHref } from "../analysis/navigation";
 import { ControlBar, CONTROL_BUTTON, type Control } from "../analysis/ControlBar";
+import { DEMO_CONTROLS_NOTE, useDemo } from "../demo/DemoContext";
 import { useSaveStudy } from "../studies/useSaveStudy";
 import { analysisFileBase, analysisReport, type ReportSources } from "../report/analysisReport";
 import { useReportControl } from "../report/useReportControl";
@@ -210,6 +211,8 @@ export function ResearchPanel({
   closedAt = null,
   sources = { kalshiFetchedAt: null, stockFetchedAt: null, provenance: null, title: null },
 }: Props) {
+  // On the demo's pages: no links into the app, nothing saved or exported, and made-up data said so.
+  const demo = useDemo();
   // 90 days by default: with 30 days of hourly data the power tests (correlation-test.test.ts)
   // miss a correlation of about 0.4 roughly half the time.
   const [choice, setChoice] = useState<WindowChoice>(initialView?.window ?? 90);
@@ -329,7 +332,7 @@ export function ResearchPanel({
     jump: threshold === variable.defaultThreshold[resolution] ? null : threshold,
     asOf: frozenAt,
   };
-  useLinkSync(linkView);
+  useLinkSync(linkView, demo === null);
 
   // The controls under the settings: freeze or load another as-of time, save the study, and export a report.
   const freezeControl = useFreezeControl({
@@ -428,9 +431,10 @@ export function ResearchPanel({
           threshold,
           signalCheck,
           signalTested,
+          ...(demo && { madeUp: true }),
         }),
       ),
-    [stockSymbol, variable, choice, resolution, benchmark.active.symbol, unavailable, results, detectableValue, looValue, longDaily, note, sources, windowEnd, windowFrozen, frozenAt, threshold, signalCheck, signalTested],
+    [stockSymbol, variable, choice, resolution, benchmark.active.symbol, unavailable, results, detectableValue, looValue, longDaily, note, sources, windowEnd, windowFrozen, frozenAt, threshold, signalCheck, signalTested, demo],
   );
 
   function downloadCsv() {
@@ -501,18 +505,24 @@ export function ResearchPanel({
                 ))}
               </select>
             </label>
-            <button
-              type="button"
-              onClick={downloadCsv}
-              disabled={!results}
-              className="h-10 disabled:cursor-not-allowed disabled:opacity-40 rounded-lg border border-border px-3 text-sm text-ink-secondary transition hover:bg-surface-raised hover:text-ink sm:ml-auto sm:h-8 sm:text-xs"
-            >
-              Download CSV
-            </button>
+            {!demo && (
+              <button
+                type="button"
+                onClick={downloadCsv}
+                disabled={!results}
+                className="h-10 disabled:cursor-not-allowed disabled:opacity-40 rounded-lg border border-border px-3 text-sm text-ink-secondary transition hover:bg-surface-raised hover:text-ink sm:ml-auto sm:h-8 sm:text-xs"
+              >
+                Download CSV
+              </button>
+            )}
           </div>
-          <section data-report-controls="" className="mt-3 border-t border-border pt-3 text-xs text-ink-secondary">
-            <ControlBar lead={freezeControl.lead} controls={[freezeControl, saveControl, reportControl]} notes={freezeControl.note} />
-          </section>
+          {demo ? (
+            <p className="mt-3 border-t border-border pt-3 text-xs text-ink-secondary">{DEMO_CONTROLS_NOTE}</p>
+          ) : (
+            <section data-report-controls="" className="mt-3 border-t border-border pt-3 text-xs text-ink-secondary">
+              <ControlBar lead={freezeControl.lead} controls={[freezeControl, saveControl, reportControl]} notes={freezeControl.note} />
+            </section>
+          )}
           {note && (
             <p role="status" className="mt-2 text-xs text-ink-secondary">
               {note}
@@ -675,11 +685,13 @@ function linkedBenchmark(view: ResearchView | undefined): BenchmarkChoice {
 /**
  * Keeps the address bar's link at the panel's settings, so it reproduces the view. Nothing is
  * rewritten on load: only after a setting changes (replaceState, so Back still leaves the analysis).
+ * Never on the demo's pages, whose address must stay under /demo whatever its query says.
  */
-function useLinkSync(view: ResearchView) {
+function useLinkSync(view: ResearchView, enabled: boolean) {
   const key = JSON.stringify(view);
   const synced = useRef<string | null>(null);
   useEffect(() => {
+    if (!enabled) return;
     if (synced.current === null || synced.current === key) {
       synced.current = key;
       return;
@@ -689,7 +701,7 @@ function useLinkSync(view: ResearchView) {
     if (!analysis) return;
     const href = analysisHref(analysis, JSON.parse(key) as ResearchView);
     if (href !== window.location.pathname + window.location.search) window.history.replaceState(null, "", href);
-  }, [key]);
+  }, [key, enabled]);
 }
 
 /** Loads the analysis in the URL with these settings (a different as-of time loads its own data). */

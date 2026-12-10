@@ -12,7 +12,7 @@ import { SIGNAL, signalDecision, type SignalDecision, type SignalLevel, type Sig
 import { formatSigned } from "@/lib/format";
 import type { TrackRecordResults } from "@/lib/track-record/results";
 import type { BottomLineInput } from "./summary";
-import { TRACK_RECORD_RESULTS, trackRecordText, type TrackRecordText } from "./trackRecord";
+import { DEMO_TRACK_RECORD, TRACK_RECORD_RESULTS, trackRecordText, type TrackRecordText } from "./trackRecord";
 
 /** One chip under the label: a short name and its answer. */
 export interface SignalChip {
@@ -168,7 +168,7 @@ export function bottomLineSignal(i: BottomLineInput, card: EvidenceRating["level
     reason,
     chips,
     decided: DECIDED,
-    trackRecord: trackRecordText(record),
+    trackRecord: i.madeUp ? DEMO_TRACK_RECORD : trackRecordText(record),
     rules: rulesText(i, u),
     disclaimer: SIGNAL_DISCLAIMER,
   };

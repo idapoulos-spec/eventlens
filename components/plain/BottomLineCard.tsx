@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { BADGE } from "./badge";
 import { GaugeDrawing } from "./GaugeDrawing";
 import { MutedSignalPanel, SignalPanel } from "./SignalPanel";
+import { shownDefinition, useDemo } from "../demo/DemoContext";
 import { GLOSSARY } from "./glossary";
 import { LEVEL_LABEL, METER_STEP, RATING_METHOD, type BottomLine, type BottomLineGauge, type BottomLineLevel, type BottomLineSection } from "./summary";
 import { markTerms } from "./Term";
@@ -146,6 +147,7 @@ const FOLD = "cursor-pointer py-1 text-sm text-ink-secondary hover:text-ink";
 
 /** The folded parts: why it's rated what it is (the reasons, every caveat, and how the rating works), and the glossary. */
 function Folds({ summary, nodes }: { summary: BottomLine; nodes: Nodes }) {
+  const demo = useDemo();
   const reasons = summary.sections.filter((s) => s.id !== "limits" && s.id !== "scan-lead");
   return (
     <div className="mt-4 grid gap-1 border-t border-border pt-3">
@@ -175,7 +177,7 @@ function Folds({ summary, nodes }: { summary: BottomLine; nodes: Nodes }) {
           {GLOSSARY.map((e) => (
             <div key={e.id}>
               <dt className="inline font-medium text-ink">{e.term}: </dt>
-              <dd className="inline">{e.definition}</dd>
+              <dd className="inline">{shownDefinition(e.definition, demo)}</dd>
             </div>
           ))}
         </dl>

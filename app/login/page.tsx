@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { LogoMark } from "@/components/brand/LogoMark";
 import { Notice } from "@/components/ui";
 import { isSignedIn } from "@/lib/auth/server";
 import { currentAccessConfig, safeNextPath } from "@/lib/auth/session";
+import { DEMO_PATH } from "@/lib/demo/paths";
 
 export const metadata: Metadata = {
   title: "Sign in · EventLens",
@@ -40,6 +42,12 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           <LoginForm next={next} />
         )}
       </div>
+      <p className="mt-4 text-center text-sm text-ink-secondary">
+        No password?{" "}
+        <Link href={DEMO_PATH} className="text-ink underline decoration-border underline-offset-4 hover:decoration-ink">
+          Try the demo with made-up data
+        </Link>
+      </p>
     </main>
   );
 }
