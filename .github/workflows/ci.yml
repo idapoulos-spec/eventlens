@@ -1,7 +1,13 @@
 name: CI
 
 on:
+  # Every push except to Dependabot's branches: their pull request's run checks them, so a push run
+  # would only repeat it. Listing branches-ignore alone would also stop runs on tag pushes, hence tags.
   push:
+    branches-ignore:
+      - "dependabot/**"
+    tags:
+      - "**"
   pull_request:
   # Nightly, so the simulations run on main every day whatever was pushed (the check job runs too).
   # At :37, away from the top of the hour, when GitHub delays or drops the most scheduled runs.
