@@ -1,0 +1,97 @@
+name: Collector health
+
+# Checks that the Kalshi collector is still filling the data store, and keeps one issue titled
+# "Collector stale" open while it isn't (db/README.md, "Collector health"). Two jobs, so the database
+# secret and the token that writes issues are never in the same job: `check` reads the store as
+# eventlens_app (SELECT only) with DATABASE_URL from the `health` environment, which only main can
+# use; `issue` opens, updates, or closes the issue and fails the run unless the collector is current.
+# The repo is public, so these logs are too: they hold tickers, counts, run ids, and times only,
+# never prices, rows, URLs, or error messages.
+
+on:
+  schedule:
+    # Three times a day at :47, away from the top of the hour and from the collector's :23. GitHub has
+    # dropped about half of the collector's scheduled runs since November 2026, so a once-a-day check
+    # could miss whole days.
+    - cron: "47 1,9,17 * * *"
+  workflow_dispatch:
+    inputs:
+      window_hours:
+        description: "Hours without a successful run or fresh data before the check fails, 1 to 168. Empty: the default, 36. A small value tests the issue."
+        type: string
+        required: false
+        default: ""
+
+permissions: {}
+
+# Never two at once, so two runs can't both open the issue.
+concurrency:
+  group: collector-health
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check the store
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: health
+    permissions:
+      contents: read
+    outputs:
+      status: ${{ steps.check.outputs.status }}
+      report: ${{ steps.check.outputs.report }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Installs the pnpm version in package.json's packageManager field.
+      - uses: pnpm/action-setup@v6
+
+      # Node.js from package.json's engines field.
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Inputs reach the script through environment variables, never pasted into the command.
+      - name: Check
+        id: check
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          WINDOW_HOURS: ${{ inputs.window_hours }}
+        run: pnpm exec tsx --conditions=react-server scripts/check-collector.ts --window-hours "$WINDOW_HOURS"
+
+  issue:
+    name: Open, update, or close the issue
+    needs: check
+    # Also after a check that failed, so a check that can't finish on schedule still reaches the issue.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Sync the issue
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          STATUS: ${{ needs.check.outputs.status }}
+          REPORT: ${{ needs.check.outputs.report }}
+          TRIGGER: ${{ github.event_name }}
+        run: pnpm exec tsx scripts/collector-issue.ts
