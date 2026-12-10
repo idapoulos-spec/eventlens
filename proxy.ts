@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { currentAccessConfig, hasValidSession, LOGIN_PATH, unauthorizedResponse } from "@/lib/auth/session";
+import { isDemoPath } from "@/lib/demo/paths";
 
 /**
  * The access gate's first check: a request without a valid session never reaches a page or API
@@ -9,6 +10,9 @@ export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   // The sign-in page and its action (a POST to the same path) are the only way in.
   if (pathname === LOGIN_PATH) return NextResponse.next();
+  // The public demo (app/demo): prerendered pages of made-up data that read no cookie, header, or
+  // query. Only its path lets a visit through, and only to read a page.
+  if (isDemoPath(pathname) && (request.method === "GET" || request.method === "HEAD")) return NextResponse.next();
   if (await hasValidSession(currentAccessConfig(), request.cookies)) return NextResponse.next();
 
   if (pathname === "/api" || pathname.startsWith("/api/")) return unauthorizedResponse();
