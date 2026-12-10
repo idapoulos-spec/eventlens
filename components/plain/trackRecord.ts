@@ -13,6 +13,13 @@ export const TRACK_RECORD_RESULTS = frozen as unknown as TrackRecordResults;
 
 export const TRACK_RECORD_TITLE = "Track record";
 
+/** In its place on the demo's pages (app/demo): the replay ran on real market data, so it says nothing about made-up numbers. */
+export const DEMO_TRACK_RECORD: TrackRecordText = {
+  title: TRACK_RECORD_TITLE,
+  verdict: "Not shown in the demo",
+  lines: ["The real track record comes from a one-time replay on real market data, not these made-up numbers."],
+};
+
 export const VERDICT_TEXT: Record<Verdict, string> = {
   not_enough: "Not enough history yet",
   no_evidence: "No evidence it works",

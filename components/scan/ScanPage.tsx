@@ -13,6 +13,7 @@ import { SCAN_ASOF_PARAM } from "@/lib/scan/api";
 import { SCAN_CANDIDATES_PATH, type ScanCandidate, type ScanErrorResponse } from "@/lib/scan/types";
 import { validateStockTicker } from "@/lib/validation";
 import { analysisHref } from "../analysis/navigation";
+import { DEMO_CONTROLS_NOTE, useDemo } from "../demo/DemoContext";
 import { CopyLinkButton } from "../analysis/CopyLinkButton";
 import { MAY_DIFFER, REPRODUCED } from "../analysis/reproducibility";
 import { ControlBar } from "../analysis/ControlBar";
@@ -346,6 +347,9 @@ export function ScanResults({
   selection?: string;
 }) {
   const snap = useSyncExternalStore(run.subscribe, run.getSnapshot, run.getSnapshot);
+  // On the demo's pages: its made-up market fund, links to its own pages, and nothing saved or exported.
+  const demo = useDemo();
+  const benchmark = demo?.benchmarks[0].symbol ?? DEFAULT_BENCHMARK.symbol;
   const { states, corrections, order } = snap;
   const done = states.filter((s) => s.status === "done").length;
   const untested = states.filter((s) => s.status === "untested").length;
@@ -365,7 +369,7 @@ export function ScanResults({
     SCOPE_NOTE,
   ];
   // The bottom-line summary: the counts and the strongest lead in everyday words, "so far" while it runs.
-  const lineSummary = useMemo(() => scanBottomLine({ stock, choice, resolution, candidates, snap }), [stock, choice, resolution, candidates, snap]);
+  const lineSummary = useMemo(() => scanBottomLine({ stock, choice, resolution, candidates, snap, benchmark }), [stock, choice, resolution, candidates, snap, benchmark]);
 
   if (snap.phase === "failed") return <Notice title="The scan stopped" message={snap.error ?? "Something went wrong."} />;
 
@@ -374,8 +378,8 @@ export function ScanResults({
       title={`${stock} against ${candidates.length} ${candidates.length === 1 ? "candidate" : "candidates"} · ${WINDOW_LABEL[choice]} ${resolution}`}
       subtitle={
         asOf === null
-          ? `Market-adjusted against ${DEFAULT_BENCHMARK.symbol}; each window ends where its own page’s does (its close, or now)`
-          : `Market-adjusted against ${DEFAULT_BENCHMARK.symbol}; frozen as of ${formatDateTime(asOf, { withYear: true })}: each window ends there, or at its close if that came first`
+          ? `Market-adjusted against ${benchmark}; each window ends where its own page’s does (its close, or now)`
+          : `Market-adjusted against ${benchmark}; frozen as of ${formatDateTime(asOf, { withYear: true })}: each window ends there, or at its close if that came first`
       }
     >
       <ScanBottomLine summary={lineSummary} />
@@ -422,7 +426,8 @@ export function ScanResults({
       )}
 
       {snap.phase === "done" && <Timings snap={snap} />}
-      {snap.phase === "done" && snap.prices && (
+      {snap.phase === "done" && demo && <p className="mt-4 border-t border-border pt-3 text-xs text-ink-secondary">{DEMO_CONTROLS_NOTE}</p>}
+      {snap.phase === "done" && snap.prices && !demo && (
         <section data-report-controls="" className="mt-4 border-t border-border pt-3 text-xs text-ink-secondary">
           <FrozenScanLink
             stock={stock}
@@ -538,6 +543,7 @@ function ScanTable({
   order: number[];
   asOf: number | null;
 }) {
+  const demo = useDemo();
   const rows = order.filter((i) => snap.states[i].status === "done");
   if (rows.length === 0) return <p className="text-sm text-ink-muted">Results appear here as each candidate finishes.</p>;
   const head = ["#", "Candidate", "r (95% CI)", "p (page)", "p (scan)", "Holm", "BH", "Survives", "F1 moves", "F3 leave-one-out", ""];
@@ -589,9 +595,13 @@ function ScanTable({
                 <td className="whitespace-nowrap py-1.5 pr-3">{moves === null ? "—" : moves < 10 ? <Flag>{moves.toFixed(1)}</Flag> : moves.toFixed(1)}</td>
                 <td className="whitespace-nowrap py-1.5 pr-3">{looCell(state)}</td>
                 <td className="whitespace-nowrap py-1.5">
-                  <a href={analysisHref({ stock, kalshi: c.ticker }, { window: choice, resolution, asOf })} target="_blank" rel="noopener" className="text-series-kalshi hover:underline">
-                    Full analysis →
-                  </a>
+                  {demo ? (
+                    <DemoPageLink href={demo.pageHref(stock, c.ticker)} />
+                  ) : (
+                    <a href={analysisHref({ stock, kalshi: c.ticker }, { window: choice, resolution, asOf })} target="_blank" rel="noopener" className="text-series-kalshi hover:underline">
+                      Full analysis →
+                    </a>
+                  )}
                 </td>
               </tr>
             );
@@ -599,6 +609,16 @@ function ScanTable({
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** A result's page in the demo, which has one for the event only. */
+function DemoPageLink({ href }: { href: string | null }) {
+  if (href === null) return <span className="text-ink-muted">No demo page</span>;
+  return (
+    <a href={href} className="text-series-kalshi hover:underline">
+      Full analysis →
+    </a>
   );
 }
 
