@@ -976,6 +976,15 @@ pnpm db:watchlist list --all          # what the collector fetches (also add, re
 
 Each window of candles is stored with the time range it covers, in one transaction, so a window that fails leaves a gap that the next run repairs. Stock collection is on hold until Twelve Data confirms its terms allow storing its data.
 
+**GitHub drops scheduled runs.** Since early November 2026, GitHub has run only about half of the collector's 6-hourly slots, 1 to 3 hours late. On Dec 1–4 the gaps between runs reached 24 to 29 hours, though every run succeeded. The collector already runs off the busy top of the hour, at :23 (`23 */6 * * *`), so its schedule stays as it is. A late run costs only freshness: Research fetches anything newer than the store live.
+
+**Collector health.** A failed run emails you; `.github/workflows/collector-health.yml` catches the silent failures, such as runs that stop or a watched series that stops getting data. Three times a day (at :47, away from the collector's :23, since a once-a-day check could be dropped too) and on demand, it checks two things:
+
+- that the last successful collector run finished within 36 hours;
+- that every watched market that's open, or closed within those 36 hours, has stored candles reaching the window's start.
+
+36 hours stays clear of the gaps GitHub's dropped runs cause. When either check fails, the workflow opens one issue titled **Collector stale**, assigned to the repo's owner. While the problem lasts, it updates the issue with the latest report, and it closes the issue once data is fresh again. It reads as the app's read-only role. The app's footer says when the collector last finished a successful run ("Kalshi data last updated"), with a note once that's more than 36 hours ago; the demo doesn't show it. Details and setup (a GitHub environment `health` with `DATABASE_URL`): [`db/README.md`](db/README.md#collector-health).
+
 **What the app reads.** With `DATABASE_URL` set:
 
 - Research's Kalshi history comes from stored candles first, with a live request for anything after them. If the store doesn't cover the window, or a read fails or takes longer than 2.5 seconds, it's fetched live as before. The Sources note says how far stored history reaches.
@@ -1012,6 +1021,7 @@ lib/
   expected/           Whole events: supported series, outcome values, the E(t) engine and the CPI and jobs ladders, release dates, its read path, and the start screen's examples
   store/              Data store: connections per role, migrations, runs and coverage, the watchlist
   collect/kalshi/     Kalshi collector: market discovery, candle windows, coverage, gap repair
+  collector-health/   The collector's health check (freshness rules, report, the "Collector stale" issue) and the footer's "Kalshi data last updated"
   scan/               A scan's candidates (one per event), prices over its span, and each candidate's rows as its page builds them
   report/             Reports as plain data, their Markdown and printable HTML, SVG charts, and the build's version and commit
   analytics/          Pure metric, alignment, research, regression, and significance-test functions (and the CSV export), the signal's rules, and the simulations
@@ -1022,7 +1032,8 @@ lib/
   format.ts           Number and date formatting
 db/                   Data store migrations and setup (db/README.md)
 docs/                 prereg/ (each series' rules and the track record's, fixed before any stock data or result), scoping/ (which series to add), and demo/ (the demo's screenshots)
-scripts/              collect-kalshi, migrate, and watchlist (pnpm collect:kalshi, db:migrate, db:watchlist); check-expected-value; bench-research and bench-scan;
+scripts/              collect-kalshi, migrate, and watchlist (pnpm collect:kalshi, db:migrate, db:watchlist); check-collector and collector-issue (the health check);
+                      check-expected-value; bench-research and bench-scan;
                       measure-windows, measure-cpi, and measure-payrolls (Kalshi-only measurements behind the default window and the CPI and jobs rules);
                       track-record-inventory and track-record-run (the track record's inventory and its one run); simulations-needed.sh (whether CI runs the simulations)
 proxy.ts              Sends requests without a session to /login (API routes get a 401), except the sign-in page and the demo
@@ -1051,7 +1062,7 @@ EventLens shows Twelve Data's data, and the free Twelve Data plan doesn't allow 
 - Users see fixed error messages. Twelve Data's own error text is logged on the server only, with the key redacted.
 - Each client IP can run 5 analyses a minute and 30 an hour (`lib/analysis-rate-limit.ts`), pick 5 benchmarks a minute and 30 an hour (`app/api/benchmark/route.ts`), and run 30 searches a minute and 300 an hour in each search field (`app/api/search/*/route.ts`).
 - Every upstream request times out after 6 seconds (the daily stock-list download after 45), and the Kalshi and stock sections load independently, so one slow API never hides the other's data.
-- The data store's connection strings are read only on the server, from environment variables, and never logged. The app's role can only read; the collector's can add and update data but not delete it. The collector's GitHub Actions logs are public, so it prints counts and tickers only. See [`db/README.md`](db/README.md).
+- The data store's connection strings are read only on the server, from environment variables, and never logged. The app's role can only read; the collector's can add and update data but not delete it. The collector's GitHub Actions logs are public, so it prints counts and tickers only. The health check reads as the app's role from a GitHub environment only `main` can use, in a job without the token that writes issues; its log and issue hold tickers, counts, run ids, and times only. See [`db/README.md`](db/README.md).
 
 **How much the rate limit protects you.** The limiter keeps its counts in the server's memory. That is enough to stop one person repeatedly hammering the site, but it is not a hard guarantee:
 
