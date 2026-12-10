@@ -47,8 +47,10 @@ const FORBIDDEN_MODULES = [
   "lib/analysis-rate-limit",
   "lib/history/test-world",
   "lib/demo/test-upstream",
+  "components/KalshiDataUpdated",
 ];
-const FORBIDDEN_DIRS = ["lib/auth/"];
+// The collector's health check and the app's "Kalshi data last updated" line read the store.
+const FORBIDDEN_DIRS = ["lib/auth/", "lib/collector-health/"];
 const FORBIDDEN_PACKAGES = ["@neondatabase/serverless", "@electric-sql/pglite", "next/headers", "vitest", "node:fs", "fs"];
 
 const EXTENSIONS = [".ts", ".tsx", "/index.ts", "/index.tsx", ".json", ""];
@@ -156,6 +158,14 @@ describe("the demo's imports", () => {
     // A type-only import alone isn't one.
     const typeOnly = (f: string) => (f === planted ? `import type { Sql } from "@/lib/store/sql";\nimport { type Sql as S } from "@/lib/store/sql";\n` : readFileSync(path.join(ROOT, f), "utf8"));
     expect(violations(walk([planted], typeOnly))).toEqual([]);
+    // The footer's "Kalshi data last updated" line, and the store reads behind it.
+    const footer = (f: string) => (f === planted ? `import { KalshiDataUpdated } from "@/components/KalshiDataUpdated";\n` : readFileSync(path.join(ROOT, f), "utf8"));
+    expect(violations(walk([planted], footer))).toEqual(
+      expect.arrayContaining([
+        `${planted} → components/KalshiDataUpdated.tsx`,
+        `${planted} → components/KalshiDataUpdated.tsx → lib/collector-health/updated.ts`,
+      ]),
+    );
     // Nor through a dynamic import() or a re-export.
     const dynamic = (f: string) => (f === planted ? `export { x } from "@/lib/fetch-cache";\nconst y = () => import("@/lib/expected/load");\n` : readFileSync(path.join(ROOT, f), "utf8"));
     expect(violations(walk([planted], dynamic)).map((t) => t.split(" → ")[1])).toEqual(expect.arrayContaining(["lib/fetch-cache.ts", "lib/expected/load.ts"]));

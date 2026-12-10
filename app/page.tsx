@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { AnalysisFlow, AnalysisResults } from "@/components/analysis/AnalysisFlow";
 import { CopyLinkButton } from "@/components/analysis/CopyLinkButton";
 import { MAY_DIFFER, REPRODUCED } from "@/components/analysis/reproducibility";
@@ -8,6 +9,7 @@ import { SignOutButton } from "@/components/auth/SignOutButton";
 import { Dashboard } from "@/components/Dashboard";
 import { Disclaimer } from "@/components/Disclaimer";
 import { EventDashboard } from "@/components/event/EventDashboard";
+import { KalshiDataUpdated } from "@/components/KalshiDataUpdated";
 import { LogoMark } from "@/components/brand/LogoMark";
 import { TickerForm, type PageView } from "@/components/TickerForm";
 import { Notice } from "@/components/ui";
@@ -138,6 +140,10 @@ export default async function Home({ searchParams }: PageProps<"/">) {
 
         <footer className="mt-10 border-t border-border pt-4">
           <Disclaimer />
+          {/* Streamed in: the page never waits for the data store. */}
+          <Suspense fallback={null}>
+            <KalshiDataUpdated />
+          </Suspense>
         </footer>
       </div>
     </AnalysisFlow>
