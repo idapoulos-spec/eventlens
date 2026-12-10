@@ -49,8 +49,8 @@ export function DemoFooter() {
   return (
     <footer className="mt-10 grid gap-1.5 border-t border-border pt-4">
       <p className="text-xs text-ink-muted">
-        Every price, chance, and ticker here is made up, fixed at {formatDateTime(DEMO_NOW, { withYear: true })} New York time. No real
-        market, company, or fund is shown, and nothing here is about one.
+        Every price, chance, and ticker here is made up, fixed at {formatDateTime(DEMO_NOW, { withYear: true })}. No real market, company,
+        or fund is shown, and nothing here is about one.
       </p>
       <Disclaimer />
     </footer>

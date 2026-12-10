@@ -31,8 +31,7 @@ export default function DemoHome() {
           first.
         </p>
         <p className="mt-2 max-w-3xl text-sm text-ink-secondary sm:text-base">
-          Here the analysis is the real one, but every number is made up, fixed at {formatDateTime(DEMO_NOW, { withYear: true })} New
-          York time.
+          Here the analysis is the real one, but every number is made up, fixed at {formatDateTime(DEMO_NOW, { withYear: true })}.
         </p>
       </section>
 
