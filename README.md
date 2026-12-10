@@ -45,6 +45,7 @@ Every Research control works on the demo's event pages: the windows (7 days to A
 - The benchmark field lists the two made-up funds instead of searching.
 - The signal's track record isn't shown, since it comes from a replay on real market data.
 - The bottom line says the data is made up and never changes.
+- Where the app names its sources (the event's live books, the free data plan, the scan's Twelve Data requests), the demo says its data is made up, and the glossary's example fund is DEMO-MKT, not SPY.
 - The scan's results link to the demo's own pages.
 
 **Isolation.** `proxy.ts` lets `GET` and `HEAD` requests for `/demo` and `/demo/…` through without a session. Every other method still needs one, and the app's pages and `/api/…` routes stay behind the sign-in, whatever query, cookie, or header comes with them. There are no route handlers under `app/demo`, so the demo has no server endpoint: its benchmark switch and scan read the page's own files. The tests check this:

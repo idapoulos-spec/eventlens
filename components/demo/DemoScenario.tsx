@@ -24,7 +24,7 @@ export function DemoScenario({ slug }: { slug: Scenario["slug"] }) {
         </h1>
         <p className="mt-1.5 max-w-3xl text-sm text-ink-secondary">{scenario.summary}</p>
       </div>
-      <EventView data={data} stock={scenario.stock} kalshi={DEMO_EVENT} view={{ window: null, resolution: null, benchmark: DEMO_BENCHMARK }} footer={<DemoSourcesNote />} />
+      <EventView data={data} stock={scenario.stock} kalshi={DEMO_EVENT} view={{ window: null, resolution: null, benchmark: DEMO_BENCHMARK }} footer={<DemoSourcesNote />} madeUp />
     </>
   );
 }

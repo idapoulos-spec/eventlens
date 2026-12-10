@@ -87,6 +87,8 @@ describe("the demo's pages", () => {
     const text = textOf(html);
     expect(text).not.toMatch(/\bodds\b/i);
     expect(text).not.toMatch(/\bKX[A-Z]{3,}/);
+    // Nor what only real data could say: live books, a data plan, Twelve Data, or SPY.
+    expect(text).not.toMatch(/live books|free data plan|Twelve Data|\bSPY\b/);
   });
 
   it("show the scenarios' verdicts", async () => {
@@ -97,6 +99,9 @@ describe("the demo's pages", () => {
     expect(none).toContain("Evidence: No clear link");
     expect(none).toContain("No signal · No clear lead");
     for (const t of [strong, none]) {
+      expect(t).toContain("Made-up data, Nov 18, 3:40 PM EST");
+      expect(t).toContain("So far today; made-up data");
+      expect(t).toContain("using a benchmark fund such as DEMO-MKT.");
       expect(t).toContain("Not shown in the demo");
       expect(t).toContain("Sources: made-up data, fixed at Nov 18, 2026, 3:40 PM");
       expect(t).not.toContain("A one-time replay of");

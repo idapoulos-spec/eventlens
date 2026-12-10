@@ -85,6 +85,7 @@ describe("demo mode in Research", () => {
     expect(html).toContain("Kalshi’s history here comes straight from Kalshi.");
     expect(html).not.toContain(DEMO_CONTROLS_NOTE);
     expect(html).not.toContain("made up");
+    expect(html).toContain("using a benchmark fund such as SPY.");
     expect(requests).toEqual([]);
   });
 
@@ -106,6 +107,9 @@ describe("demo mode in Research", () => {
     expect(html).toContain('<option value="DEMO-TECH">DEMO-TECH · Made-up Tech Fund</option>');
     expect(html).toContain("Using <span class=\"font-mono text-ink\">DEMO-MKT</span> · Made-up Market Fund");
     expect(html).not.toContain("Stock or ETF");
+    // The glossary's example fund is the demo's.
+    expect(html).toContain("using a benchmark fund such as DEMO-MKT.");
+    expect(html).not.toMatch(/\bSPY\b/);
     // The same verdict as without it.
     expect(html).toContain("Leans Buy vs. DEMO-MKT");
     expect(requests).toEqual([]);
@@ -160,13 +164,14 @@ describe("the demo scan", () => {
     return run;
   }
 
-  /** The results card without its timings, which vary. */
-  async function results(run: Awaited<ReturnType<typeof runScan>>, withDemo: boolean) {
+  /** The results card, without its timings (which vary) unless asked for. */
+  async function results(run: Awaited<ReturnType<typeof runScan>>, withDemo: boolean, timings = false) {
     const { ScanResults } = await import("@/components/scan/ScanPage");
     const element = (
       <ScanResults run={run} stock={DEMO_SCAN.stock} choice={DEMO_SCAN.window} resolution={DEMO_SCAN.resolution} candidates={DEMO_SCAN_DATA.candidates} asOf={DEMO_NOW} />
     );
-    return renderToStaticMarkup(withDemo ? <DemoProvider>{element}</DemoProvider> : element).replace(/<p class="mt-3 text-xs text-ink-muted">Prices in [\s\S]*?<\/p>/, "");
+    const html = renderToStaticMarkup(withDemo ? <DemoProvider>{element}</DemoProvider> : element);
+    return timings ? html : html.replace(/<p class="mt-3 text-xs text-ink-muted">Prices in [\s\S]*?<\/p>/, "");
   }
 
   it("runs from its own files: only the event survives the corrections", async () => {
@@ -189,9 +194,7 @@ describe("the demo scan", () => {
     const run = await runScan();
     const html = await results(run, true);
     expect(html).toContain("Market-adjusted against DEMO-MKT; frozen as of Nov 18, 2026");
-    // SPY stays only in the glossary's general definition of market-adjusted.
-    expect(html.match(/SPY/g)).toHaveLength(1);
-    expect(html).toContain("using a benchmark fund such as SPY");
+    expect(html).toContain("using a benchmark fund such as DEMO-MKT.");
     expect(html).not.toContain("data-report-controls");
     expect(html).toContain(DEMO_CONTROLS_NOTE);
     const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
@@ -202,6 +205,12 @@ describe("the demo scan", () => {
     expect(real).toContain("Market-adjusted against SPY");
     expect(real).toContain("data-report-controls");
     expect(real).toContain('href="/?stock=DEMO-A&amp;kalshi=FEDDECISION-DEMO');
+    expect(real).toContain("using a benchmark fund such as SPY.");
+    // Its timings: no Twelve Data requests to count in the demo, the real count without it.
+    const timed = await results(run, true, true);
+    expect(timed).toMatch(/Prices in [\d.]+ s \(made-up data\); first result/);
+    expect(timed).not.toContain("Twelve Data");
+    expect(await results(run, false, true)).toMatch(/Prices in [\d.]+ s \(0 Twelve Data requests\); first result/);
     run.dispose();
   });
 

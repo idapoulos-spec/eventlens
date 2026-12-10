@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useReducer, useRef, type ReactNode } from "react";
+import { shownDefinition, useDemo } from "../demo/DemoContext";
 import { GLOSSARY, GLOSSARY_BY_ID, type GlossaryEntry, type TermId } from "./glossary";
 
 // A glossary term marked in the text: a button holding the term, and a live region that holds its
@@ -98,6 +99,7 @@ export function Marked({ text }: { text: string }) {
 }
 
 export function Term({ id, children }: { id: TermId; children: ReactNode }) {
+  const demo = useDemo();
   const [state, dispatch] = useReducer(termReducer, TERM_CLOSED);
   const root = useRef<HTMLSpanElement>(null);
   const popover = useRef<HTMLSpanElement>(null);
@@ -148,7 +150,7 @@ export function Term({ id, children }: { id: TermId; children: ReactNode }) {
             className="absolute left-0 top-full z-20 mt-1 block w-max max-w-[min(18rem,calc(100vw-1rem))] rounded-lg border border-border bg-surface-raised px-3 py-2 text-left text-xs font-normal normal-case leading-relaxed tracking-normal text-ink-secondary shadow-lg"
           >
             <span className="font-medium text-ink">{GLOSSARY_BY_ID[id].term}: </span>
-            {GLOSSARY_BY_ID[id].definition}
+            {shownDefinition(GLOSSARY_BY_ID[id].definition, demo)}
           </span>
         )}
       </span>

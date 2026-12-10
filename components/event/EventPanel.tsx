@@ -34,7 +34,7 @@ function ChangeStat({ label, change, unit, live, frozen }: { label: string; chan
   return <Stat label={label} value={<Delta value={change.value} formatted={formatExpected(change.value, unit, 2)} />} detail={detail} />;
 }
 
-function Headline({ event }: { event: EventAnalysis }) {
+function Headline({ event, madeUp }: { event: EventAnalysis; madeUp: boolean }) {
   const live = event.phase === "open" && event.window.end === null;
   const { current } = event;
   const label = event.label.charAt(0).toUpperCase() + event.label.slice(1);
@@ -47,7 +47,7 @@ function Headline({ event }: { event: EventAnalysis }) {
     current.value === null
       ? `Missing: ${MISSING_TEXT[current.missing!]}`
       : live
-        ? `From live books, ${formatDateTime(current.t)}${sum}`
+        ? `${madeUp ? "Made-up data" : "From live books"}, ${formatDateTime(current.t)}${sum}`
         : event.window.frozen
           ? `Last value by the link’s as-of time, ${formatDateTime(current.t, { withYear: true })}${sum}`
           : `Last value before the close, ${formatDateTime(current.t, { withYear: true })}${sum}`;
@@ -115,7 +115,8 @@ function OutcomeRow({ o, unit, live, ladder }: { o: EventOutcome; unit: string; 
   );
 }
 
-export function EventPanel({ event }: { event: EventAnalysis }) {
+/** `madeUp`: on the demo's pages only, where the books are made up, not live. */
+export function EventPanel({ event, madeUp = false }: { event: EventAnalysis; madeUp?: boolean }) {
   const live = event.phase === "open" && event.window.end === null;
   const close =
     event.firstClose === null
@@ -169,7 +170,7 @@ export function EventPanel({ event }: { event: EventAnalysis }) {
 
       <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3">
         <div className="col-span-2 sm:col-span-3">
-          <Headline event={event} />
+          <Headline event={event} madeUp={madeUp} />
         </div>
         <ChangeStat label="1h change" change={event.change1h} unit={event.unit} live={live} frozen={event.window.frozen === true} />
         <ChangeStat label="24h change" change={event.change24h} unit={event.unit} live={live} frozen={event.window.frozen === true} />

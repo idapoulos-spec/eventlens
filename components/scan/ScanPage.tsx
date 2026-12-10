@@ -623,11 +623,20 @@ function DemoPageLink({ href }: { href: string | null }) {
 }
 
 function Timings({ snap }: { snap: ScanSnapshot }) {
+  const demo = useDemo();
   const t = snap.timings;
   const mean = (v: number[]) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
   return (
     <p className="mt-3 text-xs text-ink-muted">
-      Prices in {seconds(t.prices)} ({snap.prices?.requests ?? 0} Twelve Data {snap.prices?.requests === 1 ? "request" : "requests"}); first result after {seconds(t.firstResult)}; every candidate in after {seconds(t.finished)};
+      Prices in {seconds(t.prices)} (
+      {demo ? (
+        "made-up data"
+      ) : (
+        <>
+          {snap.prices?.requests ?? 0} Twelve Data {snap.prices?.requests === 1 ? "request" : "requests"}
+        </>
+      )}
+      ); first result after {seconds(t.firstResult)}; every candidate in after {seconds(t.finished)};
       leave-one-out done after {seconds(t.leaveOneOut)}. Kalshi load {seconds(mean(t.loads))} on average; compute {mean(t.computes)?.toFixed(0) ?? "—"} ms per candidate; the page never went more than {t.longestSlice.toFixed(0)} ms without the main thread.
     </p>
   );

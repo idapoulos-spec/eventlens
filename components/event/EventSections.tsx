@@ -43,16 +43,31 @@ const upperFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
  * The sections, each waiting only for the data it needs, then `footer` (the real page's sources
  * note and recent-analysis entry).
  */
-export function EventView({ data, stock, kalshi, view, footer }: { data: EventPageData; stock: string; kalshi: string; view?: ResearchView; footer?: ReactNode }) {
+export function EventView({
+  data,
+  stock,
+  kalshi,
+  view,
+  footer,
+  madeUp = false,
+}: {
+  data: EventPageData;
+  stock: string;
+  kalshi: string;
+  view?: ResearchView;
+  footer?: ReactNode;
+  /** Only on the demo's pages (components/demo/DemoScenario.tsx): the panels say their data is made up. */
+  madeUp?: boolean;
+}) {
   const { event, stockData, benchmarkData, long } = data;
   return (
     <div className="grid gap-4 sm:gap-5">
       <div className="grid gap-4 sm:gap-5 lg:grid-cols-2">
         <Suspense fallback={<Loading title={<EventTitle ticker={kalshi} />} label="Loading Kalshi event" className="h-96" />}>
-          <EventSummary data={event} ticker={kalshi} />
+          <EventSummary data={event} ticker={kalshi} madeUp={madeUp} />
         </Suspense>
         <Suspense fallback={<Loading title={`Stock · ${stock}`} label="Loading stock data" className="h-96" />}>
-          <StockSummary data={stockData} symbol={stock} />
+          <StockSummary data={stockData} symbol={stock} madeUp={madeUp} />
         </Suspense>
       </div>
 
@@ -103,9 +118,9 @@ function Loading({ title, label, className }: { title: ReactNode; label: string;
 
 // ---- Sections ----
 
-async function EventSummary({ data, ticker }: { data: EventResult; ticker: string }) {
+async function EventSummary({ data, ticker, madeUp }: { data: EventResult; ticker: string; madeUp: boolean }) {
   const e = await data;
-  if (e.ok) return <EventPanel event={e.data} />;
+  if (e.ok) return <EventPanel event={e.data} madeUp={madeUp} />;
   return (
     <Card title={<EventTitle ticker={ticker} />}>
       <Notice title="Kalshi event unavailable" message={e.error.message} />
@@ -113,9 +128,9 @@ async function EventSummary({ data, ticker }: { data: EventResult; ticker: strin
   );
 }
 
-async function StockSummary({ data, symbol }: { data: StockResult; symbol: string }) {
+async function StockSummary({ data, symbol, madeUp }: { data: StockResult; symbol: string; madeUp: boolean }) {
   const s = await data;
-  if (s.ok) return <StockPanel data={s.data} />;
+  if (s.ok) return <StockPanel data={s.data} madeUp={madeUp} />;
   const missingKey = s.error.code === "missing_key";
   return (
     <Card title={`Stock · ${symbol}`}>

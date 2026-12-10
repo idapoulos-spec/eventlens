@@ -2,14 +2,15 @@ import type { StockOverview } from "@/lib/market-data";
 import { formatCompact, formatCurrency, formatPercent, formatSigned } from "@/lib/format";
 import { Card, Delta, Stat } from "./ui";
 
-export function StockPanel({ data }: { data: StockOverview }) {
+/** `madeUp`: on the demo's pages only, where the prices are made up rather than from a data plan. */
+export function StockPanel({ data, madeUp = false }: { data: StockOverview; madeUp?: boolean }) {
   const { quote } = data;
   const open = quote.isMarketOpen;
   // While open, today's volume is still accumulating, and Twelve Data's free plan can miss part of
   // the market intraday, so it's flagged and not compared with the average until the close.
   const volumeDetail = open ? (
     <>
-      <span className="block">So far today; may be incomplete on the free data plan</span>
+      <span className="block">{madeUp ? "So far today; made-up data" : "So far today; may be incomplete on the free data plan"}</span>
       <span className="block">% of average shown after the close</span>
     </>
   ) : data.relativeVolume === null ? undefined : (

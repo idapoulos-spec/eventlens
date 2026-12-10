@@ -25,5 +25,10 @@ export function useDemo(): DemoMode | null {
   return useContext(DemoContext);
 }
 
+/** A glossary definition as a page shows it: on the demo's pages its example fund is the demo's own. */
+export function shownDefinition(definition: string, demo: DemoMode | null): string {
+  return demo ? definition.replace("such as SPY", `such as ${demo.benchmarks[0].symbol}`) : definition;
+}
+
 /** What stands in for Research's and the scan's freeze, save, report, and CSV controls. */
 export const DEMO_CONTROLS_NOTE = "Saving, frozen links, reports, and CSV downloads are in the full app.";

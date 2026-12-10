@@ -96,6 +96,27 @@ describe("only the /demo routes turn demo mode on, on the server", () => {
     expect(layout.metadata.robots).toEqual({ index: false, follow: false });
   });
 
+  it("the panels' made-up wording is switched on only by the demo's own components", () => {
+    const set: string[] = [];
+    for (const file of APP_SOURCES) {
+      const source = readFileSync(path.join(ROOT, file), "utf8");
+      if (!source.includes("madeUp")) continue;
+      const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+      const visit = (node: ts.Node) => {
+        // <X madeUp />, <X madeUp={…} />, or { madeUp: … } with anything but passing on the component's own prop.
+        if ((ts.isJsxAttribute(node) && node.name.getText() === "madeUp") || (ts.isPropertyAssignment(node) && node.name.getText() === "madeUp")) {
+          const value = ts.isJsxAttribute(node) ? (node.initializer && ts.isJsxExpression(node.initializer) ? node.initializer.expression?.getText() : node.initializer?.getText()) : node.initializer.getText();
+          if (value !== "madeUp") set.push(`${file}: ${node.getText()}`);
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(sf);
+    }
+    expect(set).toEqual(["components/demo/DemoScenario.tsx: madeUp", "components/research/ResearchPanel.tsx: madeUp: true"]);
+    // ResearchPanel's sits behind the demo context: `...(demo && { madeUp: true })`.
+    expect(readFileSync(path.join(ROOT, "components/research/ResearchPanel.tsx"), "utf8")).toContain("...(demo && { madeUp: true })");
+  });
+
   it("the demo has no server endpoint: no route handler under app/demo", () => {
     const all = (dir: string): string[] =>
       readdirSync(path.join(ROOT, dir)).flatMap((n) => (statSync(path.join(ROOT, dir, n)).isDirectory() ? all(`${dir}/${n}`) : [`${dir}/${n}`]));
@@ -106,10 +127,12 @@ describe("only the /demo routes turn demo mode on, on the server", () => {
   it("outside the demo, only the gate and the sign-in page know it exists", () => {
     const outside = APP_SOURCES.filter((f) => !/^(app|components|lib)\/demo\//.test(f));
     const mentions = outside.filter((f) => /from ["'](@\/|\.\.?\/)+(lib|components)?\/?demo\//.test(readFileSync(path.join(ROOT, f), "utf8")));
-    // The shared components read the context (useDemo) and render its benchmark field; the gate lets
-    // /demo through; the sign-in page links to it.
+    // The shared components read the context (useDemo) and render its benchmark field; the glossary's
+    // two views show its example fund; the gate lets /demo through; the sign-in page links to it.
     expect(mentions.sort()).toEqual([
       "app/login/page.tsx",
+      "components/plain/BottomLineCard.tsx",
+      "components/plain/Term.tsx",
       "components/research/MarketAdjustmentCard.tsx",
       "components/research/ResearchPanel.tsx",
       "components/research/useBenchmark.ts",
@@ -174,7 +197,37 @@ describe("no query, cookie, or header turns demo mode on in the real app", () =>
       expect(html).toContain("data-report-controls");
       expect(html).toContain("A one-time replay of");
       expect(html).not.toContain("made up");
+      expect(html).not.toContain("Made-up data");
       expect(html).not.toContain("Demo with made-up data");
+      expect(html).toContain("So far today; may be incomplete on the free data plan");
+      expect(html).toContain("using a benchmark fund such as SPY.");
     }
+  });
+
+  it("the event and stock panels keep the app's wording on the same data unless the demo's page asks", async () => {
+    const { demoPage } = await import("./data");
+    const { EventPanel } = await import("@/components/event/EventPanel");
+    const { StockPanel } = await import("@/components/StockPanel");
+    const page = demoPage("DEMO-A");
+    const real = await renderHtml(
+      <>
+        <EventPanel event={page.event} />
+        <StockPanel data={page.stock} />
+      </>,
+    );
+    const demo = await renderHtml(
+      <>
+        <EventPanel event={page.event} madeUp />
+        <StockPanel data={page.stock} madeUp />
+      </>,
+    );
+    expect(real).toContain("From live books, Nov 18, 3:40 PM EST");
+    expect(real).toContain("So far today; may be incomplete on the free data plan");
+    expect(real).not.toContain("Made-up data");
+    expect(demo).toContain("Made-up data, Nov 18, 3:40 PM EST");
+    expect(demo).toContain("So far today; made-up data");
+    // Nothing else differs.
+    const swapped = demo.replace("Made-up data, ", "From live books, ").replace("So far today; made-up data", "So far today; may be incomplete on the free data plan");
+    expect(swapped).toBe(real);
   });
 });
