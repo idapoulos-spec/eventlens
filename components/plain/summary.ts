@@ -389,6 +389,8 @@ export interface BottomLineInput {
   signalCheck: SignalCheck | null | undefined;
   /** False for a market the signal hasn't been tested on: then it's muted, and never decided. */
   signalTested?: boolean;
+  /** On the demo's pages (app/demo): its data is made up and never changes. Absent in the real app. */
+  madeUp?: boolean;
 }
 
 export function bottomLine(i: BottomLineInput): BottomLine {
@@ -691,7 +693,9 @@ function trustItems(i: BottomLineInput, rating: EvidenceRating, primary: TestRes
 
   const prov = i.sources.provenance;
   items.push(
-    !prov || prov.storedThrough === null
+    i.madeUp
+      ? "Everything here is made up for the demo: no real Kalshi or stock data."
+      : !prov || prov.storedThrough === null
       ? "Kalshi’s history here comes straight from Kalshi."
       : prov.liveFailed
         ? "Kalshi’s history here comes from EventLens’s stored copy; later prices couldn’t be loaded."
@@ -700,7 +704,9 @@ function trustItems(i: BottomLineInput, rating: EvidenceRating, primary: TestRes
           : "Kalshi’s history here comes from EventLens’s stored copy, with live data after that.",
   );
   items.push(
-    i.frozenAt !== null || i.windowFrozen
+    i.madeUp
+      ? "The demo’s data never changes, so these numbers stay the same."
+      : i.frozenAt !== null || i.windowFrozen
       ? "Frozen: this view’s link gives these same numbers later."
       : i.windowEnd !== null
         ? `The window ends at the ${i.variable.kind === "probability" ? "market" : "event"}’s close, so these numbers won’t change as time passes.`
@@ -717,6 +723,8 @@ export interface ScanBottomLineInput {
   resolution: Resolution;
   candidates: ScanCandidate[];
   snap: ScanSnapshot;
+  /** What the returns are adjusted for: SPY, or the demo's made-up market fund. */
+  benchmark?: string;
 }
 
 type Done = Extract<CandidateState, { status: "done" }>;
@@ -735,7 +743,7 @@ function candidateNoun(candidates: ScanCandidate[]): [string, string] {
   return ["market or event", "markets and events"];
 }
 
-export function scanBottomLine({ stock, choice, resolution, candidates, snap }: ScanBottomLineInput): BottomLine {
+export function scanBottomLine({ stock, choice, resolution, candidates, snap, benchmark = DEFAULT_BENCHMARK.symbol as string }: ScanBottomLineInput): BottomLine {
   const w = words(resolution);
   const derived: string[] = [];
   const tested = snap.states.flatMap((s, i) => (s.status === "done" ? [{ s, i }] : []));
@@ -781,7 +789,7 @@ export function scanBottomLine({ stock, choice, resolution, candidates, snap }: 
     bh: snap.corrections[index]?.bh ?? 1,
     calibration: calibrationFor(resolution, choice, isLongWindow(choice) && !state.sameAs90),
   });
-  const lead = scanLeadParts(stock, candidates[index], state, rating, snap.corrections[index]?.bh ?? 1, w, tested.length, final, derived);
+  const lead = scanLeadParts(stock, candidates[index], state, rating, snap.corrections[index]?.bh ?? 1, w, tested.length, final, derived, benchmark);
   const why = whyTitle(rating.level);
   const nouns = tested.length === 1 ? noun[0] : noun[1];
   return {
@@ -811,7 +819,7 @@ const leadSubject = (c: ScanCandidate) => (c.kind === "event" ? expectedOf(c) : 
 const expectedOf = (c: ScanCandidate) => supportedEvent(c.event)?.label ?? "the expected rate change";
 
 /** The lead in words (shown with its badge) and its reasons (folded away). */
-function scanLeadParts(stock: string, c: ScanCandidate, state: Done, rating: ScanLeadRating, bh: number, w: Words, tested: number, final: boolean, derived: string[]): { text: string; reasons: string[] } {
+function scanLeadParts(stock: string, c: ScanCandidate, state: Done, rating: ScanLeadRating, bh: number, w: Words, tested: number, final: boolean, derived: string[], benchmark: string): { text: string; reasons: string[] } {
   const primary = state.test.primary!;
   const who = mover(c.kind === "event" ? "expected" : "probability", expectedOf(c));
   const subject = leadSubject(c);
@@ -838,7 +846,7 @@ function scanLeadParts(stock: string, c: ScanCandidate, state: Done, rating: Sca
       }
       break;
     default:
-      shown.push(`The strongest lead is ${name}.`, `${upper(tended(subject, stock, primary.estimate ?? 0, w.unit[0]))}, ${beyond(DEFAULT_BENCHMARK.symbol)}.`);
+      shown.push(`The strongest lead is ${name}.`, `${upper(tended(subject, stock, primary.estimate ?? 0, w.unit[0]))}, ${beyond(benchmark)}.`);
       text.push(`Its correlation: ${numbers}.`);
       switch (rating.rule) {
         case "pending":

@@ -15,6 +15,8 @@ import { formatSigned } from "@/lib/format";
 import { validateSearchQuery } from "@/lib/search/api";
 import { validateStockTicker } from "@/lib/validation";
 import { formatLag, type LagUnit } from "../charts/LeadLagChart";
+import { DemoBenchmarkField } from "../demo/DemoBenchmarkField";
+import { useDemo } from "../demo/DemoContext";
 import { StockSearch } from "../search/StockSearch";
 import { cachedStockResults, unlistedTickerMatch } from "../search/StockSearchFetch";
 import { Card, Notice, Stat } from "../ui";
@@ -79,6 +81,7 @@ interface Props {
  * and Kalshi together.
  */
 export function MarketAdjustmentCard({ stockSymbol, benchmark, isSelf, market, raw, resolution, sample, unit, same, noun, variable }: Props) {
+  const demo = useDemo();
   const changes = variable.kind === "probability" ? "Kalshi changes" : "ΔE";
   const bench = benchmark.active.symbol;
   const model = market?.model ?? null;
@@ -99,7 +102,7 @@ export function MarketAdjustmentCard({ stockSymbol, benchmark, isSelf, market, r
 
   return (
     <Card title="Market adjustment" subtitle={`${stockSymbol}’s return net of what a benchmark explains, so market-wide moves don’t pass for a link with Kalshi`}>
-      <BenchmarkField benchmark={benchmark} stockSymbol={stockSymbol} />
+      {demo ? <DemoBenchmarkField benchmark={benchmark} demo={demo} /> : <BenchmarkField benchmark={benchmark} stockSymbol={stockSymbol} />}
 
       {flags.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">

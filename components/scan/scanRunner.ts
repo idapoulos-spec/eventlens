@@ -31,6 +31,14 @@ export interface ScanSettings {
   candidates: ScanCandidate[];
   /** A frozen scan's as-of time (ms): windows still open then end there. */
   asOf?: number | null;
+  /** Where the prices and each candidate's Kalshi side come from: the app's scan routes, unless given (the demo's own files). */
+  source?: ScanSource;
+}
+
+/** The scan's data from somewhere other than its routes, as they would answer. */
+export interface ScanSource {
+  prices: () => Promise<ScanPrices>;
+  kalshi: (candidate: ScanCandidate) => Promise<ScanKalshi>;
 }
 
 export type CandidateState =
@@ -126,6 +134,20 @@ async function getJson<T>(url: string, signal: AbortSignal, policy: RetryPolicy 
   }
 }
 
+/** A source's answer as getJson gives one; like a request, it rejects once the scan stops. */
+function fromSource<T>(load: () => Promise<T>, signal: AbortSignal): Promise<Fetched<T>> {
+  return load().then(
+    (data) => {
+      if (signal.aborted) throw new DOMException("The scan stopped.", "AbortError");
+      return { ok: true, data };
+    },
+    (err: unknown) => {
+      if (signal.aborted) throw err;
+      return { ok: false, status: 0, message: err instanceof Error ? err.message : "The data couldn't be loaded." };
+    },
+  );
+}
+
 export class ScanRun {
   private abort = new AbortController();
   private started = now();
@@ -154,7 +176,7 @@ export class ScanRun {
   private waitingUntil: number | null = null;
 
   private async start() {
-    const { stock, choice, candidates, asOf = null } = this.settings;
+    const { stock, choice, candidates, asOf = null, source } = this.settings;
     const span = priceSpan(candidates, choice, Date.now(), asOf);
     if (!span) return this.fail("There are no candidates to scan.");
     // Kalshi loads start with the prices; computing waits for both.
@@ -163,15 +185,18 @@ export class ScanRun {
     // Twelve Data's free plan allows 8 requests a minute for everyone using the key; when they're
     // used up, wait for the next minute (twice at most) rather than spend more on retries.
     const frozen = asOf === null ? "" : `&${new URLSearchParams({ [SCAN_ASOF_PARAM]: String(asOf) })}`;
-    const prices = await getJson<ScanPrices>(`${SCAN_PRICES_PATH}?${new URLSearchParams({ stock })}&${spanParams(span)}${frozen}`, this.abort.signal, {
-      quick: [],
-      waitUpToSec: 70,
-      waits: 2,
-      onWait: (until) => {
-        this.waitingUntil = until || null;
-        this.publish();
-      },
-    }).catch(() => null);
+    const prices = await (source
+      ? fromSource(source.prices, this.abort.signal)
+      : getJson<ScanPrices>(`${SCAN_PRICES_PATH}?${new URLSearchParams({ stock })}&${spanParams(span)}${frozen}`, this.abort.signal, {
+          quick: [],
+          waitUpToSec: 70,
+          waits: 2,
+          onWait: (until) => {
+            this.waitingUntil = until || null;
+            this.publish();
+          },
+        })
+    ).catch(() => null);
     if (prices === null) return;
     if (!prices.ok) return this.fail(prices.message);
     mark("prices", t0, now() - t0);
@@ -191,7 +216,7 @@ export class ScanRun {
 
   /** Starts Kalshi loads until LOAD_CONCURRENCY are in flight. */
   private pump() {
-    const { candidates, choice, asOf = null } = this.settings;
+    const { candidates, choice, asOf = null, source } = this.settings;
     while (this.loading < LOAD_CONCURRENCY && this.nextLoad < candidates.length) {
       const id = this.nextLoad++;
       const c = candidates[id];
@@ -199,7 +224,7 @@ export class ScanRun {
       this.states[id] = { status: "loading" };
       const t0 = now();
       const params = new URLSearchParams({ ticker: c.ticker, kind: c.kind, long: choice === "all" || choice > 90 ? "1" : "0", ...(asOf !== null && { [SCAN_ASOF_PARAM]: String(asOf) }) });
-      getJson<ScanKalshi>(`${SCAN_CANDIDATE_PATH}?${params}`, this.abort.signal)
+      (source ? fromSource(() => source.kalshi(c), this.abort.signal) : getJson<ScanKalshi>(`${SCAN_CANDIDATE_PATH}?${params}`, this.abort.signal))
         .then((r) => {
           const ms = now() - t0;
           mark("load", t0, ms);
@@ -249,7 +274,7 @@ export class ScanRun {
   private finishTest(id: number, test: ScanTest, asOf: number, sameAs90: boolean) {
     this.states[id] =
       test.p === null
-        ? { status: "untested", reason: untestedReason(test) }
+        ? { status: "untested", reason: untestedReason(test, this.benchmark?.symbol) }
         : { status: "done", test, asOf, sameAs90, loo: null };
     if (test.p === null) this.inputs.delete(id);
     if (this.timings.firstResult === null && test.p !== null) this.timings.firstResult = now() - this.started;
@@ -380,8 +405,8 @@ export class ScanRun {
 }
 
 /** Why a loaded candidate has no p-value, in the page's words. */
-export function untestedReason(test: ScanTest): string {
-  if (!test.primary) return `${DEFAULT_BENCHMARK.symbol} has too few prices in this window to separate the stock's own moves from the market's.`;
+export function untestedReason(test: ScanTest, benchmark: string = DEFAULT_BENCHMARK.symbol): string {
+  if (!test.primary) return `${benchmark} has too few prices in this window to separate the stock's own moves from the market's.`;
   switch (test.primary.pUnavailable) {
     case "too_few_pairs":
       return "Kalshi and the stock have too few prices at the same times in this window (at least 10 pairs are needed).";

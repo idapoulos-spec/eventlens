@@ -2,7 +2,7 @@
 
 // The Research panel's benchmark: SPY from the server to start with, others loaded from
 // /api/benchmark when picked. Loaded benchmarks stay in memory for the analysis, so switching
-// back to one costs no request.
+// back to one costs no request. On the demo's pages (DemoContext) they come from its own files.
 
 import { useEffect, useRef, useState } from "react";
 import { BENCHMARK_END_PARAM, BENCHMARK_FROZEN_PARAM } from "@/lib/history/window";
@@ -14,6 +14,7 @@ import {
 } from "@/lib/market-data/benchmark-series";
 import type { BenchmarkSeries } from "@/lib/market-data/types";
 import { fail, ok, type Result } from "@/lib/result";
+import { useDemo } from "../demo/DemoContext";
 
 export interface BenchmarkChoice {
   symbol: string;
@@ -124,7 +125,8 @@ export function useBenchmark(
   end: number | null = null,
   { first = DEFAULT_BENCHMARK, frozen = false }: { first?: BenchmarkChoice; frozen?: boolean } = {},
 ): Benchmark {
-  const [active, setActive] = useState<BenchmarkChoice>(first);
+  const demo = useDemo();
+  const [active, setActive] = useState<BenchmarkChoice>(demo?.benchmarks.find((b) => b.symbol === first.symbol) ?? first);
   const [loaded, setLoaded] = useState<Record<string, BenchmarkSeries>>(() =>
     initial?.ok ? { [initial.data.symbol]: initial.data } : {},
   );
@@ -142,13 +144,15 @@ export function useBenchmark(
     const controller = new AbortController();
     pending.current = { symbol: choice.symbol, controller };
     setStatus({ state: "loading", choice });
-    const result = await loadBenchmark(choice.symbol, {
-      end,
-      frozen,
-      signal: controller.signal,
-      failed,
-      onWait: (retryAt) => setStatus({ state: "loading", choice, retryAt }),
-    });
+    const result = demo
+      ? await demo.loadBenchmark(choice.symbol).then((r) => (controller.signal.aborted ? null : r))
+      : await loadBenchmark(choice.symbol, {
+          end,
+          frozen,
+          signal: controller.signal,
+          failed,
+          onWait: (retryAt) => setStatus({ state: "loading", choice, retryAt }),
+        });
     if (!result) return;
     pending.current = null;
     if (result.ok) {
