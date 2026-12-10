@@ -1,0 +1,24 @@
+# Dependabot version updates: https://docs.github.com/code-security/dependabot/working-with-dependabot/dependabot-options-reference
+#
+# npm covers pnpm (it reads package.json and pnpm-lock.yaml). Minor and patch updates come as one
+# weekly PR; each major update gets its own PR. Every npm PR changes package.json and pnpm-lock.yaml,
+# so CI runs the simulations on it (see .github/simulation-inputs.txt).
+#
+# GitHub Actions: the workflows pin major tags (actions/checkout@v7), so these PRs arrive only when an
+# action releases a new major version.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      npm-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
