@@ -15,7 +15,44 @@ Pick a stock or ETF (search by ticker or name, e.g. `NVDA` or "nvidia") and a Ka
 
 > Experimental market-research tool. Metrics are informational and are not investment recommendations.
 
-The site is private: visitors sign in with an access password (see [Access](#access)).
+The site is private: visitors sign in with an access password (see [Access](#access)). Anyone can try the public demo at `/demo`, which runs the same analysis on made-up data without signing in (see [Demo](#demo)).
+
+## Demo
+
+`/demo` shows EventLens's main features on made-up data, open to anyone without the password. It uses no Twelve Data, Kalshi, or data store data at all, and every page opens with **"Demo with made-up data. Not real markets, not advice."**
+
+| Page | Shows |
+| --- | --- |
+| `/demo` | What EventLens does, the three ways in, and what's made up |
+| `/demo/strong-link` | The event page for DEMO-A, built to move with a made-up Fed rate decision (`FEDDECISION-DEMO`) the same hour and an hour later: rated **Strong**, and the experimental signal reads **Leans Buy vs. DEMO-MKT · Moderate evidence** |
+| `/demo/no-link` | The same page for DEMO-B, which moves only with the made-up market and its own noise: **No clear link**, and **No signal** |
+| `/demo/scan` | DEMO-A against the event and seven made-up yes/no markets, run in the browser by the real scan runner: only the event survives Holm and Benjamini–Hochberg |
+
+![The strong link's bottom line: rated Strong, and the experimental signal leans Buy vs. DEMO-MKT, under the demo's banner](docs/demo/demo-strong-link-bottom-line.png)
+
+![The no-link page's bottom line: No clear link, and No signal](docs/demo/demo-no-link-bottom-line.png)
+
+![The demo scan: DEMO-A against eight made-up candidates, with only the made-up Fed decision surviving the corrections](docs/demo/demo-scan.png)
+
+Every Research control works on the demo's event pages: the windows (7 days to All), hourly or daily, raw or market-adjusted returns, the jump size, and a second made-up benchmark (DEMO-TECH). The results are computed in the browser, as in the app.
+
+**How its data is made.** `lib/demo/world.ts` builds a seeded made-up world, fixed at Wednesday, Nov 18, 2026, 3:40 PM New York time: an event with five outcomes, four made-up stocks and funds, and seven yes/no markets about a made-up town. `lib/demo/generate.test.ts` serves that world to the app's real loaders as Kalshi and Twelve Data would answer (through a fetch stub that exists only in the test, with no data store), and keeps what they return in `lib/demo/data/` (3.7 MB, marked as generated). So the demo shows exactly what the app would show for that data. The test fails when a loader's output no longer matches the files; after a deliberate change, regenerate them with `UPDATE_DEMO_DATA=1 pnpm exec vitest run lib/demo/generate.test.ts` and check that `lib/demo/scenarios.test.tsx`, which freezes both scenarios' verdicts, still passes.
+
+**What's different from the app.** The demo's pages are prerendered at build time from those files and read no cookie, header, or query (`export const dynamic = "error"` in `app/demo/layout.tsx` fails the build if one ever does). Demo mode (`components/demo/DemoContext.tsx`) is off everywhere else and is turned on only by that layout, so no query, cookie, or header can turn it on in the app or off in the demo. Under it:
+
+- The CSV download and the freeze, save, and report controls are hidden.
+- The address bar is never rewritten into an app link.
+- The benchmark field lists the two made-up funds instead of searching.
+- The signal's track record isn't shown, since it comes from a replay on real market data.
+- The bottom line says the data is made up and never changes.
+- The scan's results link to the demo's own pages.
+
+**Isolation.** `proxy.ts` lets `GET` and `HEAD` requests for `/demo` and `/demo/…` through without a session. Every other method still needs one, and the app's pages and `/api/…` routes stay behind the sign-in, whatever query, cookie, or header comes with them. There are no route handlers under `app/demo`, so the demo has no server endpoint: its benchmark switch and scan read the page's own files. The tests check this:
+
+- `lib/demo/isolation.test.tsx` renders every demo page, runs the scan, and loads both benchmarks with `fetch` throwing, the database modules and Next's request APIs as spies, and sentinel secrets set. It finds no call to any of them.
+- `lib/demo/imports.test.ts` follows every value import from the demo's files and never reaches a module that fetches upstream, reads the session, or opens a database connection.
+- `lib/demo/switch.test.tsx` checks both directions of the switch.
+- `proxy.test.ts` checks the gate.
 
 ## Tech stack
 
@@ -949,6 +986,7 @@ Each window of candles is stored with the time range it covers, in one transacti
 ```
 app/                  Next.js routes (page.tsx renders the dashboard server-side)
   login/              Sign-in page, and the sign-in and sign-out actions
+  demo/               The public demo: made-up data only, prerendered, open without signing in
   api/search/         Search API routes: stocks/ and kalshi/ (GET ?q=…)
   api/benchmark/      Research benchmark prices (GET ?symbol=…, and &end=… for a window ending in the past)
   scan/               The scan page; api/scan/ lists candidates, loads a scan's prices once, and each candidate's Kalshi side
@@ -964,6 +1002,7 @@ components/           UI components (cards, form, panels)
   plain/              The bottom line (the card and the scan's version), its wording, the glossary, and term markers
   search/             Stock and Kalshi search fields (comboboxes)
   scan/               The scan page and its runner (results as they finish, computed in slices)
+  demo/               Demo mode (off outside /demo), the demo's benchmark field and scan source, its banner, header, and footer
 lib/
   auth/               Access gate: sessions, password check, page and API route guards
   kalshi/             Kalshi API client, market search index, normalized types (server-only)
@@ -977,14 +1016,15 @@ lib/
   analytics/          Pure metric, alignment, research, regression, and significance-test functions (and the CSV export), the signal's rules, and the simulations
   track-record/       The signal's track record: the walk-forward replay, its meeting periods and checks, and the frozen results (results-v1.json)
   search/             Search contract: result types, query validation, error responses
+  demo/               The demo's made-up world, its scenarios, and the data the real loaders produced from it (data/)
   validation.ts       Ticker input validation
   format.ts           Number and date formatting
 db/                   Data store migrations and setup (db/README.md)
-docs/                 prereg/ (each series' rules and the track record's, fixed before any stock data or result) and scoping/ (which series to add)
+docs/                 prereg/ (each series' rules and the track record's, fixed before any stock data or result), scoping/ (which series to add), and demo/ (the demo's screenshots)
 scripts/              collect-kalshi, migrate, and watchlist (pnpm collect:kalshi, db:migrate, db:watchlist); check-expected-value; bench-research and bench-scan;
                       measure-windows, measure-cpi, and measure-payrolls (Kalshi-only measurements behind the default window and the CPI and jobs rules);
                       track-record-inventory and track-record-run (the track record's inventory and its one run); simulations-needed.sh (whether CI runs the simulations)
-proxy.ts              Sends requests without a session to /login (API routes get a 401)
+proxy.ts              Sends requests without a session to /login (API routes get a 401), except the sign-in page and the demo
 ```
 
 Third-party API calls live in `lib/kalshi` and `lib/market-data`, run only on the server (enforced with `server-only`), and return normalized TypeScript types. The UI never calls third-party APIs directly: the search fields call this app's `/api/search/…` routes, and picking a benchmark calls `/api/benchmark`.
@@ -995,7 +1035,7 @@ EventLens shows Twelve Data's data, and the free Twelve Data plan doesn't allow 
 
 - **Signing in.** Anyone who isn't signed in is sent to `/login` and asked for the access password (`ACCESS_PASSWORD`). After signing in they land on the page they asked for, so a shared analysis link still opens that analysis. A sign-in lasts 30 days in that browser; **Sign out** (top right) ends it sooner.
 - **Giving and removing access.** Share the password with the people you want to let in. To remove someone, change `ACCESS_PASSWORD` in Vercel and redeploy: that signs everyone out, and you give the new password to the people who should keep access. Changing `AUTH_SECRET` also signs everyone out, without changing the password. **Sign out** only ends the session in that browser.
-- **What's protected.** `proxy.ts` (Next.js 16's name for middleware) runs on every request except build assets (`/_next/static/…`) and the app icons (`/favicon.ico`, `/icon.svg`, and `/apple-icon.png`), which hold no data and stay open so the sign-in page shows its tab icon. Pages redirect to `/login`, and `/api/…` routes answer `401` with `{"error":{"code":"unauthorized",…}}`. The dashboard page and each API route also check the session themselves, so a gap in the proxy doesn't expose data. The CSV export and the reports are built in the browser from data that's already on the page, so they need no separate check; a report's link opens behind the same sign-in. The proxy covers new pages and routes automatically; give them their own check too, with `requirePageSession()` (pages) or `rejectUnlessSignedIn(request.cookies)` (API routes) from `lib/auth/`.
+- **What's protected.** `proxy.ts` (Next.js 16's name for middleware) runs on every request except build assets (`/_next/static/…`) and the app icons (`/favicon.ico`, `/icon.svg`, and `/apple-icon.png`), which hold no data and stay open so the sign-in page shows its tab icon. It lets through only the sign-in page and `GET` or `HEAD` requests for the [demo](#demo) (`/demo` and `/demo/…`, made-up data only). Pages redirect to `/login`, and `/api/…` routes answer `401` with `{"error":{"code":"unauthorized",…}}`. The dashboard page and each API route also check the session themselves, so a gap in the proxy doesn't expose data. The CSV export and the reports are built in the browser from data that's already on the page, so they need no separate check; a report's link opens behind the same sign-in. The proxy covers new pages and routes automatically; give them their own check too, with `requirePageSession()` (pages) or `rejectUnlessSignedIn(request.cookies)` (API routes) from `lib/auth/`.
 - **The session cookie.** `__Host-eventlens-session`: HttpOnly, Secure, SameSite=Lax, Path=/, 30 days. It holds only an expiry and an HMAC-SHA256 signature. The signing key is derived from both `AUTH_SECRET` and `ACCESS_PASSWORD`, so the cookie can't be used to guess the password, and the password check takes the same time however much of a guess is right.
 - **Sign-in attempts.** Each IP can try 5 times a minute and 20 times an hour. Like the other limits, this is per server instance (see [Security](#security)), so it slows guessing rather than capping it. Use a long password (four or more random words, or `openssl rand -base64 18`), and add the Vercel Firewall rule in [Deploying to Vercel](#deploying-to-vercel) for a limit shared by all instances.
 - **Missing settings lock the site.** Outside `pnpm dev`, if `ACCESS_PASSWORD` (12 to 256 characters) or `AUTH_SECRET` (at least 32 characters) is missing or the wrong length, nobody can sign in: every page redirects to `/login`, which says sign-in isn't set up, and the server log names the setting to fix.
